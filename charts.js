@@ -59,19 +59,24 @@ const Charts = (() => {
   }
 
   function plot(d, r, mode) {
-    const facet = typeof mode === "number", reverse = mode === "reverse";
+    const facet = typeof mode === "number";
     const circles = [];
-    for (let i = 0; i < d.records.length; i++) {
-      const row = d.records[reverse ? d.records.length - 1 - i : i];
+    for (const id of r.order[facet ? "file" : mode]) {
+      const row = d.records[id];
       if (facet && row.g !== mode) continue;
       const s = d.sites[row.site];
+      // A lower disk at the exact same center cannot contribute to the surface.
+      // Keep its geometry in the vector file, but avoid antialiased color fringes.
+      const buried = !facet && r.tops[mode][row.site] !== id;
       circles.push('<circle cx="' + (left + s.px) + '" cy="' + (top + s.py) +
-        '" r="' + r.diameter / 2 + '" fill="' + colors[row.g] + '"/>');
+        '" r="' + r.diameter / 2 + '" fill="' + colors[row.g] + '"' + (buried ? ' visibility="hidden"' : '') + '/>');
     }
     return '<g font-family="Arial, sans-serif">' + axes(d) + circles.join("") + '</g>';
   }
 
-  function title(d, mode) {
+  function title(d, mode, target = null) {
+    if (target !== null)
+      return groupName(d.labels[target],target) + (mode === "file" ? " underneath" : " on top");
     return mode === "file" ? "File order" : mode === "reverse" ? "Reversed order" : groupName(d.labels[mode], mode);
   }
 
@@ -85,9 +90,10 @@ const Charts = (() => {
     const grid = panels.length > 1 ? 2 : 1;
     const blockHeight = split ? 400 : 426 + 24 * d.labels.length;
     const w = grid * 616 + 44;
-    const h = 130 + blockHeight * Math.ceil(panels.length / grid);
+    const h = (split ? 130 : 156) + blockHeight * Math.ceil(panels.length / grid);
     const groupColumn = short(d.table.headers[d.columns[2]], grid === 1 ? 12 : 25);
-    const caption = split ? "Each group shown separately" : "Same data, different picture";
+    const caption = split ? "Each group shown separately" :
+      r.target !== null ? "Draw one group first and last" : "File order vs. reversed order";
     let content = label(36, 44, caption, 29, bold)
       + label(36, 73, integer(d.counts.rows) + " rows  ·  " + integer(d.counts.positions) +
         " positions  ·  Grouped by " + groupColumn, 16, muted);
@@ -99,7 +105,7 @@ const Charts = (() => {
           groupLabel(40, 21, d.labels[mode], mode, 21, 420) +
           label(595, 21, integer(r.groups[n].rows) + " rows", 16, 'text-anchor="end"');
       } else {
-        content += label(14, 21, title(d, mode), 21, bold);
+        content += label(14, 21, title(d, mode, r.target), 21, bold);
       }
       content += '<g transform="translate(14 39)">' + plot(d, r, mode) + '</g>';
       if (!split) {
@@ -116,8 +122,13 @@ const Charts = (() => {
       }
       content += '</g>';
     });
+    if (!split) {
+      const focus = r.target !== null ? "These are the selected group's limits. Some intermediate shares may be impossible." :
+        "Reversal can leave a group hidden in both views.";
+      content += label(36, h - 47, percent(r.shared / r.union) + " of marked area has multiple groups.  " + focus, 14, muted);
+    }
     const detail = split ? "Within-group overlap remains" :
-      percent(r.changed / r.union) + " of marked area changes group  ·  " + r.scale + " × " + r.scale + " grid per px";
+      percent(r.changed / r.union) + " of marked area changes group  ·  Estimated on a " + r.scale + " × " + r.scale + " grid per px";
     content += label(36, h - 22, detail + "  ·  " + r.diameter + " px diameter  ·  480 × 250 px axes", 14, muted);
     return '<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h +
       '" viewBox="0 0 ' + w + ' ' + h + '" font-family="Arial, sans-serif" fill="#172337">' +

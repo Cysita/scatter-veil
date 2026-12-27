@@ -1,0 +1,631 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <title>One dot, four observations · Scatter Veil</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 42 36'%3E%3Ccircle cx='14' cy='22' r='13' fill='%232356cb'/%3E%3Ccircle cx='28' cy='14' r='13' fill='%23f6872e'/%3E%3C/svg%3E">
+  <style>
+    :root {
+      color-scheme: light;
+      --ink:#162239; --muted:#56647a; --line:#dee3ec; --blue:#204db4; --soft:#f1f5ff;
+      --Shade:#2356cb; --Cloud:#098777; --Sun:#f6872e;
+      font:15px/1.5 "Segoe UI","Helvetica Neue",Arial,"Microsoft YaHei",sans-serif;
+      font-variant-numeric:tabular-nums;
+      color:var(--ink); background:#f6f8fb;
+    }
+    * { box-sizing:border-box }
+    body,h1,h2,p,figure { margin:0 }
+    [hidden] { display:none !important }
+    a { color:var(--blue); text-underline-offset:3px }
+    button,.icon-link,.download,summary {
+      display:inline-flex; align-items:center; justify-content:center; gap:8px;
+      min-height:42px; padding:0 13px; background:none; color:inherit; text-decoration:none;
+      border:1px solid transparent; border-radius:9px; cursor:pointer;
+      font:600 14px/1.25 "Segoe UI","Helvetica Neue",Arial,"Microsoft YaHei",sans-serif;
+    }
+    button:hover,.icon-link:hover,.download:hover,summary:hover { background:var(--soft); color:var(--blue) }
+    :focus-visible { outline:3px solid #3066dd; outline-offset:2px }
+    .icon { height:18px; width:18px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; flex:none }
+    .shell { width:min(1120px,92%); margin:auto }
+    .row,.brand,.key,.legend,.controls,nav,footer,.tags { display:flex; align-items:center; gap:10px }
+    .row,footer { justify-content:space-between }
+    header { background:white; border-bottom:1px solid var(--line) }
+    header .row { min-height:68px }
+    .brand { text-decoration:none; color:var(--ink); font-weight:700; font-size:21px; letter-spacing:-.7px }
+    .brand svg { width:37px }
+    .series { color:var(--muted); margin-left:9px; padding-left:18px; border-left:1px solid var(--line) }
+    nav { gap:5px }
+    #language,#copy { border-color:#d4dae5 }
+    .intro { gap:20px; margin:32px 0 24px }
+    h1 { font:500 clamp(38px,4.6vw,55px)/1.14 Georgia,"Times New Roman",serif; letter-spacing:-.05em }
+    h1 em { color:var(--blue) }
+    html[lang="en"] h1 em { margin-left:.14em }
+    :lang(zh-CN) h1 { font-family:"Songti SC","SimSun",serif; font-weight:700; letter-spacing:0 }
+    .intro p { margin-top:8px; font-size:16px; color:var(--muted) }
+    .controls { gap:1px; padding:3px; border-radius:12px; background:#e9edf4; flex:none }
+    .controls button { color:#4c5c76; min-height:39px; white-space:nowrap }
+    .controls [aria-pressed=true] { background:white; color:var(--ink); border-color:#dce1ed; box-shadow:0 1px 4px #13264c13 }
+    .controls button:hover { color:var(--blue) }
+    .frame,details { border:1px solid var(--line); border-radius:14px; background:white; overflow:clip }
+    .inspect { display:grid; grid-template-columns:minmax(0,1.5fr) minmax(375px,1fr) }
+    figure,section { min-width:0; padding:22px 26px 17px }
+    h2 { font-size:19px; font-weight:650; letter-spacing:-.4px; line-height:1.3 }
+    .legend { font-size:14px; gap:16px }
+    .key { gap:7px }
+    .key::before { content:""; display:block; width:11px; height:11px; border-radius:50%; background:var(--color); flex:none }
+    [data-c="Shade"] { --color:var(--Shade) }
+    [data-c="Cloud"] { --color:var(--Cloud) }
+    [data-c="Sun"] { --color:var(--Sun) }
+    #plot { width:100%; margin:12px 0 0; container-type:inline-size; touch-action:manipulation; cursor:crosshair; border-radius:5px }
+    #plot .readings { width:100%; height:auto; color:var(--muted); overflow:visible; font:14px "Segoe UI",Arial,sans-serif }
+    .readings g[aria-label$="-grid"] { stroke:#dfe5ef; stroke-opacity:1 }
+    .readings line { vector-effect:non-scaling-stroke }
+    #halo,.guide { fill:none; stroke:var(--ink); stroke-width:2; pointer-events:none; vector-effect:non-scaling-stroke }
+    .guide { stroke-width:1; stroke-dasharray:4 4; stroke:#697a98 }
+    #count { fill:var(--ink); cursor:pointer }
+    #count text { font-weight:700; font-size:15px; fill:white }
+    figcaption { color:var(--muted); text-align:center; padding-left:3.8%; font-size:14px }
+    @container (max-width:500px) {
+      #plot .readings { font-size:18px }
+      .readings circle[data-row] { r:9px }
+    }
+    @container (max-width:390px) {
+      #plot .readings { font-size:22px }
+      .readings circle[data-row] { r:10px }
+      #count g { transform:translateY(5px) scale(1.3) }
+    }
+    @container (max-width:310px) {
+      #plot .readings { font-size:24px }
+    }
+    section { border-left:1px solid var(--line); display:flex; flex-direction:column; padding-top:14px; min-height:25.5rem }
+    .tags { gap:3px; color:var(--muted); font-size:14px }
+    .icon-link { padding:0; width:42px; margin-right:-8px; color:var(--blue) }
+    table { margin-top:15px; border-collapse:collapse; width:100%; text-align:left; font-size:15px }
+    th,td { border-bottom:1px solid #e9edf4; padding:12px 6px; font-weight:500 }
+    thead th { color:var(--muted); font-size:13px; font-weight:600; padding-block:9px; border-color:var(--line) }
+    th:first-child { padding-left:11px }
+    th:nth-child(n+3),td:nth-child(n+3) { text-align:right }
+    th:last-child,td:last-child { padding-right:11px }
+    td:last-child { color:var(--muted); font-size:14px }
+    .top { background:var(--soft); box-shadow:inset 3px 0 var(--blue) }
+    .top :is(th,td:last-child) { color:var(--blue); font-weight:700 }
+    #note { margin:16px 3px 6px; font-size:14px; color:var(--muted); text-wrap:pretty }
+    .tools { background:var(--soft); border-top:1px solid #d8e1f3; padding:10px 23px; gap:8px }
+    .steps { display:flex; align-items:center; gap:4px; font-size:14px }
+    .steps button { width:42px; padding:0; background:white; border-color:#d4dae5 }
+    .steps button:hover { border-color:var(--blue) }
+    .steps [aria-disabled=true] { opacity:.5; cursor:default; border-color:#d4dae5 }
+    #step { min-width:86px; text-align:center; font-weight:600 }
+    .steps .hint { margin-left:10px; color:var(--muted) }
+    #jump { color:var(--blue); padding:0 6px }
+    #jump:hover { text-decoration:underline; text-underline-offset:3px }
+    details { margin-top:18px }
+    summary { width:100%; min-height:58px; justify-content:space-between; padding:12px 25px; font-size:16px; letter-spacing:-.2px }
+    summary::-webkit-details-marker { display:none }
+    summary .icon { transition:transform .15s }
+    details[open] summary .icon { transform:rotate(180deg) }
+    .method { padding:0 25px 22px }
+    .method p { max-width:82ch; margin:8px 0; color:var(--muted) }
+    .method .row { margin-top:17px }
+    code { font:14px/1.6 Consolas,"Courier New",monospace }
+    pre { padding:16px; overflow:auto; color:var(--ink); background:#f5f7fb; border-radius:9px; margin:10px 0 }
+    footer { padding:20px 0 24px; font-size:13px; color:var(--muted); flex-wrap:wrap; gap:7px 16px }
+    .sr { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
+    @media(max-width:1020px) {
+      figure,section { padding-inline:18px }
+      section { min-height:22.7rem }
+      .inspect { grid-template-columns:minmax(0,1.35fr) minmax(335px,1fr) }
+      .legend { gap:10px; font-size:13px }
+      figure h2 { font-size:16px }
+      table { margin-top:6px; font-size:14px }
+      th,td { padding:9px 4px }
+      #note { font-size:13px }
+      .tools { padding-inline:16px }
+      .intro p { font-size:15px }
+      h1 { font-size:clamp(34px,4.35vw,46px) }
+      .controls button { padding-inline:10px }
+    }
+    @media(max-width:850px) {
+      .shell { width:min(630px,94%) }
+      .intro { flex-direction:column; align-items:flex-start; gap:14px; margin:22px 0 16px }
+      .inspect { display:contents }
+      .frame { display:flex; flex-direction:column }
+      .tools { order:1; border-bottom:1px solid var(--line); padding:6px 16px }
+      section { order:2; border:0; padding:9px 18px 12px; min-height:0 }
+      .series { display:none }
+      h1 { font-size:clamp(30px,7vw,48px) }
+      figure { padding:17px 18px 12px }
+      table { margin-top:2px }
+      .steps .hint { display:none }
+      #note { margin:11px 3px 3px }
+      footer { padding-inline:4px }
+      .controls { width:100% }
+      .controls button { flex:1 }
+      summary { padding:10px 18px; font-size:15px }
+      .method { padding:0 18px 16px }
+      .method .row { font-size:13px }
+    }
+    @media(max-width:520px) {
+      header .row { min-height:55px }
+      .brand { font-size:18px; gap:6px }
+      .brand svg { width:30px }
+      .download,#language { padding-inline:10px; font-size:13px }
+      .intro { margin:16px 3px 12px; gap:11px }
+      h1 { font-size:7.5vw; letter-spacing:-.045em }
+      .intro p { font-size:14px; margin-top:6px }
+      figure { padding:12px 12px 8px }
+      figure h2 { font-size:14px; letter-spacing:-.25px }
+      #plot { margin-top:6px }
+      figcaption,.legend { font-size:12px }
+      .legend { gap:10px }
+      .key { gap:5px }
+      .key::before { width:9px; height:9px }
+      .tools { padding:5px 10px }
+      .steps { gap:0; font-size:13px }
+      .steps button { width:40px; min-height:40px }
+      .steps .icon { width:16px }
+      #step { min-width:72px }
+      #jump { font-size:13px; gap:5px }
+      section { padding:6px 12px 11px }
+      section h2 { font-size:18px }
+      th,td { padding-block:8px }
+      thead th,td:last-child { font-size:12px }
+      details { margin-top:12px }
+      .method { font-size:14px; padding-inline:12px }
+      pre { padding:10px; white-space:pre-wrap; overflow-wrap:anywhere }
+      code { font-size:12px }
+      summary { min-height:50px; font-size:14px; padding-inline:14px }
+    }
+    @media(max-width:374px) {
+      .download { gap:4px; padding-inline:4px }
+      .controls button { font-size:13px; padding-inline:4px }
+      .legend { gap:6px; font-size:11px }
+      figure { padding-inline:8px }
+      figure h2 { font-size:13px }
+      section { padding-inline:9px }
+      table { font-size:13px }
+      th:first-child { padding-left:7px }
+      th:last-child,td:last-child { padding-right:6px }
+      .tools { padding-inline:7px; gap:2px }
+      #jump .icon { display:none }
+      .steps button { width:36px }
+      #step { min-width:64px; font-size:12px }
+      #jump { font-size:12px; padding-inline:3px }
+      #copy { padding-inline:7px; font-size:12px }
+    }
+    @media(prefers-reduced-motion:reduce) { summary .icon { transition:none } }
+  </style>
+</head>
+<!--
+MIT License
+
+Copyright (c) 2026 Cysita
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+-->
+<body>
+  <header>
+    <div class="row shell">
+      <div class="row">
+        <a class="brand" href="../../index.html" id="home">
+          <svg viewBox="0 0 42 36" fill="#2356cb" aria-hidden="true">
+            <circle cx="14" cy="22" r="13"/><circle cx="28" cy="14" r="13" fill="#f6872e"/>
+            <path d="M15 9.04A13 13 0 0 1 27 26.96 13 13 0 0 1 15 9.04" fill="#17264c"/>
+          </svg>Scatter Veil
+        </a>
+        <span class="series" data-zh="Observable Plot 示例">Observable Plot example</span>
+      </div>
+      <nav>
+        <a class="download" download="readings.csv" href="readings.csv">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3m-5 5 5 5 5-5M4 14v5q0 2 2 2h12q2 0 2-2v-5"/></svg>
+          <span data-zh="下载 CSV">CSV</span>
+        </a>
+        <button id="language" lang="zh-CN">中文</button>
+      </nav>
+    </div>
+  </header>
+  <main class="shell">
+    <div class="row intro">
+      <div>
+        <h1><span data-zh="一个点，">One dot, </span><em data-zh="四条观测。">four observations.</em></h1>
+        <p data-zh="切换绘制顺序，看看哪两条记录始终藏在下面。">Switch the draw order. Which two readings stay hidden both ways?</p>
+      </div>
+      <div class="controls" role="group" aria-label="Draw order">
+        <button id="file" aria-pressed="true">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h10M4 11h7M4 17h3M18 5v15m-4-4 4 4 4-4"/></svg>
+          <span data-zh="原始顺序">File order</span>
+        </button>
+        <button id="reverse" aria-pressed="false">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19h10M4 13h7M4 7h3M18 19V4m-4 4 4-4 4 4"/></svg>
+          <span data-zh="反向绘制">Reversed</span>
+        </button>
+      </div>
+    </div>
+    <noscript>Enable JavaScript to inspect the readings. 此示例需要启用 JavaScript 才能交互。</noscript>
+    <div class="frame">
+      <div class="inspect">
+        <figure>
+          <div class="row">
+            <h2 data-zh="温度 (°C)">Temperature (°C)</h2>
+            <div class="legend">
+              <span class="key" data-c="Shade" data-zh="阴影">Shade</span>
+              <span class="key" data-c="Cloud" data-zh="多云">Cloud</span>
+              <span class="key" data-c="Sun" data-zh="日照">Sun</span>
+            </div>
+          </div>
+          <div id="plot" role="slider" tabindex="0" aria-label="Plot position" aria-describedby="hint" aria-valuemin="1">
+<!-- plot:start -->
+<!-- Generated with
+@observablehq/plot 0.6.19 (ISC)
+Copyright 2020-2025 Observable, Inc.
+
+Permission to use, copy, modify, and/or distribute this software for any purpose
+with or without fee is hereby granted, provided that the above copyright notice
+and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH
+REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND
+FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT,
+INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS
+OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER
+TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF
+THIS SOFTWARE.
+
+linkedom 0.18.15 (ISC)
+ISC License
+
+Copyright (c) 2021, Andrea Giammarchi, @WebReflection
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH
+REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY
+AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT,
+INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM
+LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE
+OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
+PERFORMANCE OF THIS SOFTWARE.
+-->
+<svg aria-hidden="true" viewBox="0 0 580 286" height="286" width="580" text-anchor="middle" font-size="10" font-family="system-ui, sans-serif" fill="currentColor" class="readings"><style>:where(.readings) {
+  --plot-background: white;
+  display: block;
+  height: auto;
+  height: intrinsic;
+  max-width: 100%;
+}
+:where(.readings text),
+:where(.readings tspan) {
+  white-space: pre;
+}</style>
+<g stroke-opacity="0.1" stroke="currentColor" aria-hidden="true" aria-label="y-grid"><line y2="246" y1="246" x2="558" x1="44" /><line y2="190.5" y1="190.5" x2="558" x1="44" /><line y2="135" y1="135" x2="558" x1="44" /><line y2="79.5" y1="79.5" x2="558" x1="44" /><line y2="24" y1="24" x2="558" x1="44" /></g>
+<g transform="translate(-11,0)" font-variant="tabular-nums" text-anchor="end" aria-label="y-axis tick label"><text transform="translate(44,246)" y="0.32em">18</text><text transform="translate(44,190.5)" y="0.32em">20</text><text transform="translate(44,135)" y="0.32em">22</text><text transform="translate(44,79.5)" y="0.32em">24</text><text transform="translate(44,24)" y="0.32em">26</text></g>
+<g stroke-opacity="0.1" stroke="currentColor" aria-hidden="true" aria-label="x-grid"><line y2="246" y1="24" x2="44" x1="44" /><line y2="246" y1="24" x2="129.66666666666669" x1="129.66666666666669" /><line y2="246" y1="24" x2="215.33333333333334" x1="215.33333333333334" /><line y2="246" y1="24" x2="301" x1="301" /><line y2="246" y1="24" x2="386.6666666666667" x1="386.6666666666667" /><line y2="246" y1="24" x2="472.3333333333333" x1="472.3333333333333" /><line y2="246" y1="24" x2="558" x1="558" /></g>
+<g transform="translate(0,11)" font-variant="tabular-nums" aria-label="x-axis tick label"><text transform="translate(44,246)" y="0.71em">0</text><text transform="translate(129.66666666666669,246)" y="0.71em">5</text><text transform="translate(215.33333333333334,246)" y="0.71em">10</text><text transform="translate(301,246)" y="0.71em">15</text><text transform="translate(386.6666666666667,246)" y="0.71em">20</text><text transform="translate(472.3333333333333,246)" y="0.71em">25</text><text transform="translate(558,246)" y="0.71em">30</text></g>
+<g aria-label="dot">
+<circle data-klx="5.5" data-condition="Shade" data-y="19.2" data-x="1" data-row="1" fill="#2356cb" aria-label="Row 1" r="8" cy="212.70000000000002" cx="61.13333333333333" />
+<circle data-klx="16.3" data-condition="Cloud" data-y="21.5" data-x="2" data-row="2" fill="#098777" aria-label="Row 2" r="8" cy="148.875" cx="78.26666666666668" />
+<circle data-klx="6.2" data-condition="Shade" data-y="20.1" data-x="3" data-row="3" fill="#2356cb" aria-label="Row 3" r="8" cy="187.72499999999997" cx="95.4" />
+<circle data-klx="15.7" data-condition="Cloud" data-y="19.5" data-x="5" data-row="4" fill="#098777" aria-label="Row 4" r="8" cy="204.375" cx="129.66666666666669" />
+<circle data-klx="47.8" data-condition="Sun" data-y="22.9" data-x="6" data-row="5" fill="#f6872e" aria-label="Row 5" r="8" cy="110.02500000000003" cx="146.8" />
+<circle data-klx="7.6" data-condition="Shade" data-y="21" data-x="7.5" data-row="6" fill="#2356cb" aria-label="Row 6" r="8" cy="162.75" cx="172.5" />
+<circle data-klx="53.3" data-condition="Sun" data-y="23.6" data-x="9" data-row="7" fill="#f6872e" aria-label="Row 7" r="8" cy="90.59999999999997" cx="198.2" />
+<circle data-klx="5.2" data-condition="Shade" data-y="20" data-x="10.5" data-row="8" fill="#2356cb" aria-label="Row 8" r="8" cy="190.5" cx="223.89999999999998" />
+<circle data-klx="22.9" data-condition="Cloud" data-y="22.5" data-x="11.5" data-row="9" fill="#098777" aria-label="Row 9" r="8" cy="121.125" cx="241.03333333333333" />
+<circle data-klx="51.6" data-condition="Sun" data-y="24.6" data-x="13" data-row="10" fill="#f6872e" aria-label="Row 10" r="8" cy="62.84999999999996" cx="266.73333333333335" />
+<circle data-klx="8.2" data-condition="Shade" data-y="22" data-x="15" data-row="11" fill="#2356cb" aria-label="Row 11" r="8" cy="135" cx="301" />
+<circle data-klx="18.4" data-condition="Cloud" data-y="22" data-x="15" data-row="12" fill="#098777" aria-label="Row 12" r="8" cy="135" cx="301" />
+<circle data-klx="18.4" data-condition="Cloud" data-y="22" data-x="15" data-row="13" fill="#098777" aria-label="Row 13" r="8" cy="135" cx="301" />
+<circle data-klx="53.6" data-condition="Sun" data-y="22" data-x="15" data-row="14" fill="#f6872e" aria-label="Row 14" r="8" cy="135" cx="301" />
+<circle data-klx="7.1" data-condition="Shade" data-y="22" data-x="17" data-row="15" fill="#2356cb" aria-label="Row 15" r="8" cy="135" cx="335.26666666666665" />
+<circle data-klx="6.8" data-condition="Shade" data-y="20" data-x="15" data-row="16" fill="#2356cb" aria-label="Row 16" r="8" cy="190.5" cx="301" />
+<circle data-klx="21.4" data-condition="Cloud" data-y="24" data-x="18" data-row="17" fill="#098777" aria-label="Row 17" r="8" cy="79.5" cx="352.40000000000003" />
+<circle data-klx="6.6" data-condition="Shade" data-y="21" data-x="19.5" data-row="18" fill="#2356cb" aria-label="Row 18" r="8" cy="162.75" cx="378.09999999999997" />
+<circle data-klx="50.7" data-condition="Sun" data-y="25" data-x="20.5" data-row="19" fill="#f6872e" aria-label="Row 19" r="8" cy="51.75" cx="395.23333333333335" />
+<circle data-klx="19.2" data-condition="Cloud" data-y="22.8" data-x="21" data-row="20" fill="#098777" aria-label="Row 20" r="8" cy="112.79999999999998" cx="403.79999999999995" />
+<circle data-klx="57.4" data-condition="Sun" data-y="24" data-x="23" data-row="21" fill="#f6872e" aria-label="Row 21" r="8" cy="79.5" cx="438.06666666666666" />
+<circle data-klx="5.6" data-condition="Shade" data-y="21.6" data-x="24" data-row="22" fill="#2356cb" aria-label="Row 22" r="8" cy="146.09999999999997" cx="455.20000000000005" />
+<circle data-klx="60.7" data-condition="Sun" data-y="25.5" data-x="25" data-row="23" fill="#f6872e" aria-label="Row 23" r="8" cy="37.875" cx="472.3333333333333" />
+<circle data-klx="24.8" data-condition="Cloud" data-y="23" data-x="26" data-row="24" fill="#098777" aria-label="Row 24" r="8" cy="107.25" cx="489.4666666666667" />
+<circle data-klx="54.6" data-condition="Sun" data-y="24.8" data-x="27.5" data-row="25" fill="#f6872e" aria-label="Row 25" r="8" cy="57.29999999999998" cx="515.1666666666666" />
+<circle data-klx="22.8" data-condition="Cloud" data-y="23.8" data-x="29" data-row="26" fill="#098777" aria-label="Row 26" r="8" cy="85.04999999999998" cx="540.8666666666667" /></g></svg>
+<!-- plot:end -->
+          </div>
+          <figcaption data-zh="时间 (分钟)">Time (min)</figcaption>
+        </figure>
+        <section aria-labelledby="coordinate">
+          <div class="row">
+            <h2 id="coordinate"></h2>
+            <div class="tags">
+              <span id="quantity"></span>
+              <a class="icon-link" id="new-tab" target="_blank" rel="noopener noreferrer">
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4M10 14 21 3m-8 0h8v8"/></svg>
+              </a>
+            </div>
+          </div>
+          <table aria-labelledby="coordinate">
+            <thead><tr>
+              <th scope="col" data-zh="行号">Row</th><th scope="col" data-zh="条件">Condition</th>
+              <th scope="col" data-zh="照度 (klx)">Light (klx)</th><th scope="col" data-zh="层次">Layer</th>
+            </tr></thead>
+            <tbody></tbody>
+          </table>
+          <p id="note"></p>
+        </section>
+      </div>
+      <div class="row tools">
+        <div class="steps">
+          <button id="prev">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg>
+          </button>
+          <span id="step"></span>
+          <button id="next">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m10 6 6 6-6 6"/></svg>
+          </button>
+          <span class="hint" id="hint" data-zh="点选散点，或聚焦图表后使用方向键。">Select a dot or use the arrow keys on the plot.</span>
+        </div>
+        <button id="jump">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4"/></svg>
+          <span></span>
+        </button>
+      </div>
+    </div>
+    <span id="live" class="sr" role="status"></span>
+    <details>
+      <summary><span data-zh="在 Observable Plot 中按坐标分组">Group coincident points in Observable Plot</span>
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+      </summary>
+      <div class="method">
+        <p data-zh="给每条记录保留原始行号，再用两个数值坐标分组。让 Plot.pointer 选中一组，Plot.tip 就能列出组内所有记录。">Keep the original row numbers and group by both numeric coordinates. Let Plot.pointer pick one group so Plot.tip can list every row at that position.</p>
+        <p data-zh="以下示例需要页面已有 Plot 0.6.19。样本行号沿用 CSV。只匹配完全相同的数值坐标，像素重叠和距离接近都不会合并。">Run this snippet on a page with Plot 0.6.19 loaded. The sample keeps its CSV row numbers. Only equal numeric pairs match. Nearby or overlapping dots stay separate.</p>
+        <div class="row">
+          <strong data-zh="五条记录，两个位置">Five readings, two positions</strong>
+          <button id="copy" data-zh="复制代码">Copy code</button>
+        </div>
+        <p id="feedback" role="status" hidden></p>
+        <pre tabindex="0"><code></code></pre>
+        <p><span data-zh="上图由 Plot.dot 预先生成 SVG，点选、触摸和键盘操作由本页处理。更多背景请见">This offline chart uses an SVG built with Plot.dot and local click, touch and keyboard handlers. See the </span><a href="https://observablehq.github.io/plot/interactions/pointer" data-zh="指针文档">pointer docs</a> <span data-zh="和">and</span> <a href="https://github.com/observablehq/plot/issues/1621" data-zh="相关讨论">the discussion of coincident points</a>.</p>
+      </div>
+    </details>
+  </main>
+  <footer class="shell">
+    <span><span data-zh="合成数据">Synthetic data</span> · <a href="https://github.com/observablehq/plot/tree/v0.6.19">Observable Plot 0.6.19</a> (ISC)</span>
+    <span><a href="https://github.com/Cysita/scatter-veil">Cysita / Scatter Veil</a> (MIT) · <span data-zh="独立示例，由 AI 协助制作">Independent example built with AI assistance</span></span>
+  </footer>
+  <script>
+    "use strict";
+    const $ = selector => document.querySelector(selector);
+    const plot = $("#plot");
+    const svg = $(".readings");
+    const dots = [...svg.querySelectorAll("[data-row]")];
+    const layer = dots[0].parentNode;
+    const rows = dots.map(({dataset: d}) => ({
+      row: +d.row, x: +d.x, y: +d.y, condition: d.condition, klx: +d.klx
+    }));
+
+    function groupXY(rows) {
+      const groups = new Map();
+      for (const d of rows) {
+        const {x, y} = d;
+        if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
+        const key = JSON.stringify([x, y]);
+        if (!groups.has(key)) groups.set(key, {x, y, rows: []});
+        groups.get(key).rows.push(d);
+      }
+      return [...groups.values()];
+    }
+
+    // Compare data values before consulting any screen coordinates.
+    const positions = groupXY(rows).sort((a, b) => a.x - b.x || a.y - b.y);
+    const stack = positions.findIndex(d => d.rows.length > 1);
+    const near = positions.findIndex(d => d.x === 17 && d.y === 22);
+    const last = positions.length - 1;
+    const params = new URLSearchParams(location.hash.slice(1));
+    const requested = positions.findIndex(d => d.rows.some(r => r.row === Number(params.get("row"))));
+    let selected = requested < 0 ? stack : requested;
+    let reversed = params.get("order") === "reverse";
+    let zh = params.get("lang") === "zh";
+    const t = (english, chinese) => zh ? chinese : english;
+
+    // A single saved HTML file also works outside the project's examples directory.
+    if (!location.pathname.includes("/examples/observable-plot/")) {
+      $("#home").href = "https://cysita.github.io/scatter-veil/";
+    }
+    const csv = ["minute,temperature,condition,klx",
+      ...rows.map(d => [d.x, d.y, d.condition, d.klx].join(","))
+    ].join("\n") + "\n";
+    $(".download").href = "data:text/csv;charset=utf-8," + encodeURIComponent(csv);
+
+    // Use the rendered Plot geometry. Keep the stack count separate from the moving ring.
+    const centers = positions.map(position => {
+      const dot = dots[position.rows[0].row - 1];
+      return {x: +dot.getAttribute("cx"), y: +dot.getAttribute("cy")};
+    });
+    layer.insertAdjacentHTML("beforebegin", '<path id="guides" class="guide"/>');
+    layer.insertAdjacentHTML("afterend", '<circle id="halo" r="15"/><g id="count"><g><path d="M-5 -24L0 -18L5 -24"/><circle cy="-34" r="12"/><text y="-29">4</text></g></g>');
+    $("#count").setAttribute("transform", "translate(" + centers[stack].x + "," + centers[stack].y + ")");
+    const left = svg.querySelector('[aria-label="y-grid"] line').getAttribute("x1");
+    const bottom = svg.querySelector('[aria-label="x-grid"] line').getAttribute("y2");
+    plot.setAttribute("aria-valuemax", positions.length);
+
+    function describe(control, label) {
+      control.title = label;
+      control.setAttribute("aria-label", label);
+    }
+
+    function translate() {
+      document.documentElement.lang = zh ? "zh-CN" : "en";
+      document.title = t("One dot, four observations", "一个点，四条观测") + " · Scatter Veil";
+      for (const node of document.querySelectorAll("[data-zh]")) {
+        node.dataset.en ??= node.textContent;
+        node.textContent = t(node.dataset.en, node.dataset.zh);
+      }
+      $("#language").textContent = zh ? "English" : "中文";
+      $("#language").lang = zh ? "en" : "zh-CN";
+      $(".controls").setAttribute("aria-label", t("Draw order", "绘制顺序"));
+      plot.setAttribute("aria-label", t("Plot position by time, then temperature", "按时间、温度排序的坐标"));
+      describe($("#prev"), t("Previous position", "上一个坐标"));
+      describe($("#next"), t("Next position", "下一个坐标"));
+      describe($("#new-tab"), t("Open this selection in a new tab", "在新标签页打开当前选择"));
+      describe($(".download"), t("Download synthetic readings as CSV", "下载合成观测数据 CSV"));
+      $("#feedback").hidden = true;
+    }
+
+    function render() {
+      const group = positions[selected];
+      const front = reversed ? group.rows[0] : group.rows.at(-1);
+      const {x, y} = centers[selected];
+      $("#halo").setAttribute("cx", x);
+      $("#halo").setAttribute("cy", y);
+      $("#guides").setAttribute("d", "M" + left + " " + y + "H" + x + "V" + bottom);
+      $("#step").textContent = t("Dot ", "点 ") + (selected + 1) + " / " + positions.length;
+      $("#prev").setAttribute("aria-disabled", selected === 0);
+      $("#next").setAttribute("aria-disabled", selected === last);
+      $("#jump span").textContent = selected === stack
+        ? t("Try the nearby dot", "查看邻近点") : t("Back to four rows", "返回四条记录");
+      $("#coordinate").textContent = group.x + t(" min", " 分钟") + " · " + group.y + " °C";
+      $("#quantity").textContent = group.rows.length + t(group.rows.length === 1 ? " row" : " rows", " 条记录");
+      $("#new-tab").href = "#row=" + group.rows[0].row + "&order=" + (reversed ? "reverse" : "file") + "&lang=" + (zh ? "zh" : "en");
+      $("#note").textContent = selected === stack
+        ? t("Rows 12 and 13 differ only by row number. Both cloud readings stay hidden in either order.",
+            "第 12、13 行的观测字段完全相同。两种画法都会遮住这两条多云记录。")
+        : selected === near
+        ? t("Same temperature, two minutes later. Row 15 gets its own position.",
+            "温度相同，时间晚了两分钟。第 15 行单独占一个位置。")
+        : group.x === 15
+        ? t("Same minute, two degrees cooler. Row 16 has a different position.",
+            "时间相同，温度低了两度。第 16 行单独占一个位置。")
+        : t("Only one reading at this time and temperature. It stays visible in both orders.",
+            "此时刻和温度只有一条记录，反向绘制后依然可见。");
+      const body = $("tbody");
+      body.replaceChildren();
+      for (const d of group.rows) {
+        const tr = body.insertRow();
+        if (d === front) tr.className = "top";
+        const number = document.createElement("th");
+        number.scope = "row";
+        number.textContent = d.row;
+        tr.append(number);
+        const key = document.createElement("span");
+        key.className = "key";
+        key.dataset.c = d.condition;
+        key.textContent = $(".legend [data-c=" + d.condition + "]").textContent;
+        tr.insertCell().append(key);
+        tr.insertCell().textContent = d.klx.toFixed(1);
+        tr.insertCell().textContent = d === front ? t("On top", "顶层") : t("Hidden", "遮挡");
+      }
+      const label = [$("#coordinate").textContent, $("#quantity").textContent,
+        t("Row " + front.row + " on top", "第 " + front.row + " 行在顶层")].join(", ");
+      plot.setAttribute("aria-valuenow", selected + 1);
+      plot.setAttribute("aria-valuetext", label);
+      if (document.activeElement !== plot) $("#live").textContent = label;
+    }
+
+    function setOrder(reverse) {
+      reversed = reverse;
+      $("#file").setAttribute("aria-pressed", !reverse);
+      $("#reverse").setAttribute("aria-pressed", reverse);
+      // Reorder real marks without mutating rows, their IDs, or the selection.
+      layer.replaceChildren(...(reverse ? [...dots].reverse() : dots));
+      render();
+    }
+
+    function select(index) {
+      selected = Math.max(0, Math.min(last, index));
+      render();
+    }
+
+    $("#file").onclick = () => setOrder(false);
+    $("#reverse").onclick = () => setOrder(true);
+    $("#language").onclick = () => { zh = !zh; translate(); render(); };
+    $("#prev").onclick = () => select(selected - 1);
+    $("#next").onclick = () => select(selected + 1);
+    $("#jump").onclick = () => select(selected === stack ? near : stack);
+    plot.onkeydown = event => {
+      const keys = {ArrowLeft: selected - 1, ArrowDown: selected - 1, ArrowRight: selected + 1,
+        ArrowUp: selected + 1, Home: 0, End: last};
+      if (event.altKey || event.ctrlKey || event.metaKey || !Object.hasOwn(keys, event.key)) return;
+      event.preventDefault();
+      select(keys[event.key]);
+    };
+    plot.onclick = event => {
+      const matrix = layer.getScreenCTM();
+      let distance = 22;
+      let closest = -1;
+      centers.forEach(({x, y}, i) => {
+        const pt = new DOMPoint(x, y).matrixTransform(matrix);
+        const d = Math.hypot(event.clientX - pt.x, event.clientY - pt.y);
+        if (d < distance) { closest = i; distance = d; }
+      });
+      if (closest !== -1) select(closest);
+    };
+    // The count above the shared point is also a target.
+    $("#count").onclick = event => { event.stopPropagation(); select(stack); };
+
+    const sample = rows.slice(10, 15).map(d =>
+      "  [" + [d.row, d.x, d.y, "'" + d.condition + "'", d.klx].join(", ") + "]"
+    ).join(",\n");
+    const snippet = [
+      "const rows = [", sample, "].map(([row, x, y, condition, klx]) =>",
+      "  ({row, x, y, condition, klx})", ");", "",
+      groupXY.toString().replace(/^    /gm, ""), "",
+      "const points = groupXY(rows);",
+      "document.body.append(Plot.plot({",
+      "  height: 240,",
+      "  x: {label: 'Time (min)', domain: [14, 18], ticks: 5},",
+      "  y: {label: 'Temperature (°C)', domain: [21, 23], ticks: 3},",
+      "  color: {",
+      "    domain: ['Shade', 'Cloud', 'Sun'],",
+      "    range: ['#2356cb', '#098777', '#f6872e']",
+      "  },",
+      "  marks: [",
+      "    Plot.dot(rows, {x: 'x', y: 'y', fill: 'condition', r: 6}),",
+      "    Plot.tip(points, Plot.pointer({",
+      "      x: 'x', y: 'y',",
+      "      title: p => p.rows.map(d =>",
+      "        '#' + d.row + ' ' + d.condition + ' ' + d.klx + ' klx'",
+      "      ).join('\\n')",
+      "    }))",
+      "  ]",
+      "}));"
+    ].join("\n");
+    $("code").textContent = snippet;
+    $("#copy").onclick = async () => {
+      const feedback = $("#feedback");
+      feedback.hidden = false;
+      try {
+        await navigator.clipboard.writeText(snippet);
+        feedback.textContent = t("Copied.", "已复制。");
+      } catch {
+        const range = document.createRange();
+        range.selectNodeContents($("code"));
+        getSelection().removeAllRanges();
+        getSelection().addRange(range);
+        feedback.textContent = t("Code selected. Use your device’s Copy command.", "已选中代码，请使用设备的复制功能。");
+      }
+    };
+    translate();
+    setOrder(reversed);
+  </script>
+</body>
+</html>

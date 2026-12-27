@@ -187,10 +187,20 @@ const Veil = (() => {
     return { records, skipped, sites, labels, counts, xAxis, yAxis, columns, table };
   }
 
-  // Scan lines of square sample cells. At every covered center the first and last owners
-  // are exactly the two visible rows. Repaint spans in each direction, never sum pair
-  // intersections (a triple-covered sample still contributes only once).
-  function measure(data, diameter, scale = 4) {
+  // Both orders store original eligible row indices, from bottom to top. In a preview
+  // only the selected group moves. Neither block is reversed, even within a stack.
+  function orders(data, target) {
+    const ids = data.records.map((_, i) => i);
+    if (target === null) return { file: ids, reverse: ids.slice().reverse() };
+    if (!Number.isInteger(target) || !data.labels[target]) throw Error("Unknown group.");
+    const chosen = [], others = [];
+    for (const id of ids) (data.records[id].g === target ? chosen : others).push(id);
+    return { file: chosen.concat(others), reverse: others.concat(chosen) };
+  }
+
+  // Scan lines of square sample cells. Count each covered sample once, including
+  // multiway intersections. The same order arrays drive the SVG and exact stacks.
+  function measure(data, diameter, scale = 4, target = null) {
     if (!Number.isInteger(diameter) || diameter < 2 || diameter > MAX_DIAMETER ||
         ![4, 8].includes(scale)) throw Error("Unsupported diameter or sampling grid.");
     const { records, sites, labels } = data;
@@ -200,7 +210,11 @@ const Veil = (() => {
     const footprints = new Uint32Array(records.length);
     const lines = Array.from({length: height}, () => []);
     const centers = sites.map(s => ({ x: (s.px + pad) * scale, y: (s.py + pad) * scale }));
-    for (let i = 0; i < records.length; i++) {
+    const order = orders(data, target);
+    const tops = { file: new Uint32Array(sites.length), reverse: new Uint32Array(sites.length) };
+    for (const mode of ["file", "reverse"])
+      for (const i of order[mode]) tops[mode][records[i].site] = i;
+    for (const i of order.file) {
       const { y } = centers[records[i].site];
       const start = Math.max(0, Math.ceil(y - radius - 0.5));
       const end = Math.min(height - 1, Math.floor(y + radius - 0.5));
@@ -211,6 +225,7 @@ const Veil = (() => {
     // Interval events per group recover overlaps that neither endpoint reveals (A,B,A).
     // The small display mask holds three sample counts per plot pixel, each <= 8².
     const events = labels.map(() => new Int16Array(width + 1));
+    const exclusive = new Uint32Array(labels.length), covered = new Uint32Array(labels.length);
     const layers = new Uint8Array(width);
     const mask = new Uint8Array(width * height * 3 / scale ** 2);
     let union = 0, changed = 0, shared = 0;
@@ -228,22 +243,33 @@ const Veil = (() => {
         hi[id] = Math.min(width, Math.floor(x + dx - 0.5) + 1);
         footprints[id] += hi[id] - lo[id];
         last.fill(id, lo[id], hi[id]);
-        const diff = events[records[id].g];
-        active.add(diff);
+        const group = records[id].g, diff = events[group];
+        active.add(group);
         diff[lo[id]]++;
         diff[hi[id]]--;
       }
-      for (const diff of active) {
-        let count = 0;
+      for (const group of active) {
+        const diff = events[group];
+        let count = 0, widthCovered = 0;
         for (let k = 0; k < width; k++) {
           count += diff[k];
-          if (count > 0) layers[k]++;
+          if (count > 0) { layers[k]++; widthCovered++; }
         }
+        covered[group] += widthCovered;
         diff.fill(0);
       }
-      for (let k = line.length - 1; k >= 0; k--) {
-        const id = line[k];
-        first.fill(id, lo[id], hi[id]);
+      if (target === null) {
+        for (let k = line.length - 1; k >= 0; k--) {
+          const id = line[k];
+          first.fill(id, lo[id], hi[id]);
+        }
+      } else {
+        // Repaint the leading block on top, in its original order.
+        first.set(last);
+        for (const id of line) {
+          if (records[id].g !== target) break;
+          first.fill(id, lo[id], hi[id]);
+        }
       }
       const maskRow = Math.floor(j / scale) * (width / scale);
       for (let k = 0; k < width; k++) {
@@ -255,13 +281,15 @@ const Veil = (() => {
         const flip = records[a].g !== records[b].g;
         if (flip) changed++;
         if (layers[k] > 1) shared++;
+        else exclusive[records[a].g]++;
         const channel = flip ? 0 : layers[k] > 1 ? 1 : 2;
         mask[3 * (maskRow + Math.floor(k / scale)) + channel]++;
       }
     }
     function emptyStats() { return { hidden: 0, partial: 0, clear: 0, visible: 0 }; }
-    const groups = labels.map(label => ({
-      label, rows: 0, footprint: 0, file: emptyStats(), reverse: emptyStats()
+    const groups = labels.map((label, i) => ({
+      label, rows: 0, footprint: 0, file: emptyStats(), reverse: emptyStats(),
+      minAreaSamples: exclusive[i], maxAreaSamples: covered[i]
     }));
     records.forEach(({ g }, i) => {
       const group = groups[g];
@@ -272,7 +300,7 @@ const Veil = (() => {
         stats[status(n, footprints[i])]++;
       }
     });
-    return { diameter, scale, union, changed, shared, mask, file, reverse, footprints, groups };
+    return { diameter, scale, union, changed, shared, mask, file, reverse, footprints, groups, target, order, tops };
   }
 
   function status(visible, footprint) {
@@ -287,11 +315,23 @@ const Veil = (() => {
   }
 
   // This report leaves out unused source fields; it still contains potentially sensitive data.
-  function report(data, result) {
+  function report(data, result, view = result, split = false) {
+    if (result.target !== null) throw Error("Original orders required for the report.");
     const { labels, sites, counts, records, columns, table, skipped } = data;
     const { scale, diameter, union, changed, shared, groups, footprints, file, reverse } = result;
+    function panel(mode) {
+      return {
+        rowOrder: view.order[mode].map(i => records[i].row),
+        visibleSamplesByRecord: Array.from(view[mode]),
+        visibleSamplesByGroup: view.groups.map(g => g[mode].visible)
+      };
+    }
     return {
       format: "scatter-veil/1",
+      view: view.target === null ? { mode: split ? "split" : "compare" } : {
+        mode: "endpoints", group: labels[view.target], changedGroupSamples: view.changed,
+        drawFirst: panel("file"), drawLast: panel("reverse")
+      },
       columns: { x: table.headers[columns[0]], y: table.headers[columns[1]], group: table.headers[columns[2]] },
       inputRows: table.rows.length, skipped, counts,
       plot: {
@@ -299,13 +339,16 @@ const Veil = (() => {
         xDomain: [data.xAxis.min, data.xAxis.max], yDomain: [data.yAxis.min, data.yAxis.max],
         method: "Linear min to max, Y up, constants centered. Opaque disks with no clipping. " +
           "Area counts use square grid cell centers at (i+0.5)/scale from the top left. " +
-          "Divide counts by scale squared for square plot units. File draws the last record on top."
+          "Divide counts by scale squared for square plot units. File draws the last record on top. " +
+          "Each group reaches its minimum on exclusive samples when drawn first and its maximum " +
+          "on all its covered samples when drawn last. Intermediate shares may be unattainable."
       },
       unionSamples: union, changedGroupSamples: changed, changedGroupShare: changed / union,
       multiGroupSamples: shared, multiGroupShare: shared / union,
       multiGroupUnchangedSamples: shared - changed,
       groups: groups.map((g, i) => ({
         ...g, color: colors[i], rowShare: g.rows / records.length,
+        minAreaShare: g.minAreaSamples / union, maxAreaShare: g.maxAreaSamples / union,
         fileAreaShare: g.file.visible / union, reverseAreaShare: g.reverse.visible / union,
         areaShareDeltaPP: (g.reverse.visible - g.file.visible) * 100 / union
       })),

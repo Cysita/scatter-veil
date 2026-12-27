@@ -4,7 +4,25 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; base-uri 'none'; form-action 'none'">
-  <title>Scatter Veil · Scatterplot draw order check</title>
+  <title>Scatter Veil · Find hidden groups in scatterplots</title>
+  <meta name="description" content="See which points disappear when scatterplot layers overlap. Reverse draw order, put one group on top, and inspect individual rows in a local CSV.">
+  <meta name="referrer" content="no-referrer">
+  <link rel="canonical" href="https://cysita.github.io/scatter-veil/">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://cysita.github.io/scatter-veil/">
+  <meta property="og:site_name" content="Scatter Veil">
+  <meta property="og:title" content="Half the rows are orange. Can you find them?">
+  <meta property="og:description" content="A rising series disappears in both draw orders. Reveal it, inspect the rows or check your own scatterplot locally.">
+  <meta property="og:image" content="https://cysita.github.io/scatter-veil/docs/preview.png">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Scatter Veil shows the same 720 synthetic rows with Orange underneath and on top. The orange series rises as the blue series falls.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Scatter Veil · Half the rows are orange. Can you find them?">
+  <meta name="twitter:description" content="Reveal a completely hidden series and check the draw order of your own scatterplot in the browser.">
+  <meta name="twitter:image" content="https://cysita.github.io/scatter-veil/docs/preview.png">
+  <meta name="twitter:image:alt" content="The same synthetic scatterplot with the orange group below and above the blue group.">
   <link rel="icon" type="image/svg+xml" href="mark.svg">
   <link rel="stylesheet" href="style.css">
   <script defer src="analysis.js"></script>
@@ -30,11 +48,15 @@
     <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="12" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3m-5 5v2"/></symbol>
     <symbol id="i-pen" viewBox="0 0 24 24"><path d="m15 5 4 4m-16 12 5-1L21 7c2-2-2-6-4-4L4 16Z"/></symbol>
     <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3 10 5-10 5L2 8Zm-10 9 10 5 10-5M2 16l10 5 10-5"/></symbol>
+    <symbol id="i-link" viewBox="0 0 24 24"><path d="m10 13 4-4m-5 1-4 4a4 4 0 1 0 6 6l4-4m0-2 4-4a4 4 0 1 0-6-6L9 8"/></symbol>
+    <symbol id="i-external" viewBox="0 0 24 24"><path d="M6 18 18 6M7 6h11v11"/></symbol>
   </svg>
   <header>
     <div class="shell top">
-      <div class="brand"><img src="mark.svg" width="39" height="35" alt="">Scatter Veil</div>
+      <a class="brand" href="https://github.com/Cysita/scatter-veil" rel="noopener noreferrer" target="_blank" aria-label="Scatter Veil on GitHub"><img src="mark.svg" width="39" height="35" alt="">Scatter Veil</a>
       <nav aria-label="Tools">
+        <a class="repo" href="https://github.com/Cysita/scatter-veil" rel="noopener noreferrer" target="_blank">GitHub<svg class="icon" aria-hidden="true"><use href="#i-external"/></svg></a>
+        <button type="button" id="guide" lang="zh-CN" class="plain" aria-label="中文指南">中文</button>
         <button type="button" class="plain" id="how" aria-label="How it works"><svg class="icon"><use href="#i-book"/></svg><span>How it works</span></button>
         <button type="button" id="open"><svg class="icon"><use href="#i-in"/></svg>Open CSV</button>
         <input id="upload" type="file" accept=".csv,text/csv" hidden>
@@ -47,7 +69,7 @@
     <div id="notice" role="alert" hidden></div>
     <div class="intro">
       <div>
-        <h1>Same data, <em>different picture.</em></h1>
+        <h1 id="headline">Half the rows are <em>orange.</em> Can you find them?</h1>
         <p id="description">Only the drawing order changes.</p>
       </div>
       <div class="modes" role="group" aria-label="Chart view">
@@ -59,7 +81,7 @@
       <div class="controls">
         <label class="source pick" title="Switch between examples and the loaded file">
           <svg class="icon"><use href="#i-table"/></svg>
-          <select id="source" aria-label="Dataset"></select>
+          <select id="source" aria-label="Dataset" autocomplete="off"></select>
           <svg class="icon small"><use href="#i-down"/></svg>
         </label>
         <button type="button" class="mapping plain" id="mapping" aria-label="Change X, Y and group columns"></button>
@@ -70,9 +92,26 @@
           <button type="button" class="icon-btn" id="reset" aria-label="Reset to 12 px" title="Reset to 12 px"><svg class="icon"><use href="#i-reset"/></svg></button>
         </div>
       </div>
+      <div id="experiment">
+        <label class="pick">
+          <span class="dot" id="group-dot"></span>
+          <select id="focus-group" aria-label="Group to move" autocomplete="off"></select>
+          <svg class="icon small" aria-hidden="true"><use href="#i-down"/></svg>
+        </label>
+        <div id="finding" role="status"></div>
+        <button id="locate" class="text-btn" type="button">Find hidden rows</button>
+        <button id="try-order" type="button">Compare limits</button>
+      </div>
       <div id="charts" class="charts"></div>
       <div id="impact" aria-live="polite" aria-atomic="true"></div>
     </section>
+    <div id="demo-tools" hidden>
+      <span id="demo-name"></span>
+      <button type="button" class="text-btn" id="sample"><svg class="icon" aria-hidden="true"><use href="#i-in"/></svg>Example CSV</button>
+      <button type="button" class="text-btn" id="share" title="Copy the public example with its original settings"><svg class="icon" aria-hidden="true"><use href="#i-link"/></svg>Copy demo link</button>
+      <span id="share-result" role="status"></span>
+      <input id="share-url" aria-label="Public demo link" type="text" readonly hidden autocomplete="off">
+    </div>
     <div class="details-head">
       <h2>Visibility by group</h2>
       <div class="precision">
@@ -87,15 +126,18 @@
     </div>
     <p class="explain" id="stats-note"></p>
     <div id="details"></div>
+    <p class="explain" id="limits-note">Each group reaches its own minimum when drawn first and maximum when drawn last. Intermediate shares may be impossible. Overlapping groups cannot all reach their maxima together.</p>
     <section class="exact" aria-labelledby="exact-heading">
       <h2 id="exact-heading">At identical coordinates</h2>
       <div id="positions"></div>
       <p class="explain" id="advice"></p>
     </section>
     <footer>
-      <span><svg class="icon"><use href="#i-lock"/></svg>Local only · Drop a CSV anywhere</span>
-      <span id="size-note">480 × 250 plot px · Opaque circles · Linear axes</span>
+      <span><svg class="icon"><use href="#i-lock"/></svg>CSV stays in this tab</span>
+      <span id="size-note">480 × 250 plot px · Opaque disks · Linear axes</span>
       <button class="text-btn" id="method" type="button">Measurement notes</button>
+      <a href="https://github.com/Cysita/scatter-veil" rel="noopener noreferrer" target="_blank">GitHub</a>
+      <a href="https://github.com/Cysita/scatter-veil/releases/latest" rel="noopener noreferrer" target="_blank">Offline ZIP</a>
     </footer>
   </main>
   <div id="drop" hidden>Drop a CSV to inspect it locally</div>
@@ -110,7 +152,7 @@
       <p class="dialog-text">Each color describes what happens on the marked surface. The percentages use the same grid as the comparison.</p>
       <div id="map-plot"></div>
       <div id="map-key"></div>
-      <p class="explain">At a mixed location, two or more groups cover the same sample. Reversal can leave the top group unchanged if the first and last marks belong to the same group. A different order could reveal another group there.</p>
+      <p class="explain">At a mixed location, two or more groups cover the same sample. The map compares the two orders currently displayed. If the same group stays on top, another order could still reveal a different group there.</p>
     </div>
   </dialog>
 
@@ -134,6 +176,22 @@
     </div>
   </dialog>
 
+  <dialog id="chinese" aria-labelledby="chinese-title" lang="zh-CN">
+    <div class="dialog-inner">
+      <div class="dialog-head"><h2 id="chinese-title">一半记录是橙色的，你能找到它们吗？</h2>
+        <button type="button" class="icon-btn" aria-label="关闭" data-close><svg class="icon"><use href="#i-close"/></svg></button>
+      </div>
+      <p>示例有 720 行，蓝橙各半。正画、倒画都只看见蓝点。点 <b>Reveal orange</b>，把橙色组放到底层和顶层对比，就能看到藏起来的上升趋势。</p>
+      <button type="button" class="primary" id="start-orange">打开橙色示例</button>
+      <h3>查一条被盖住的记录</h3>
+      <p>点散点，或点表格里 <b>Hidden</b>、<b>Partial</b> 下的数字。<b>Same position</b> 列出同坐标记录，<b>Nearby</b> 列出相交的邻点。展开一行可看原始字段。</p>
+      <h3>用自己的 CSV 复查</h3>
+      <p>点 <b>Open CSV</b> 选择 UTF-8 文件，指定 X、Y 和类别，检查排除行后点 <b>Draw charts</b>。用 <b>Compare limits</b> 比较所选组先画与后画的结果，<b>Restore orders</b> 还原，<b>Split groups</b> 分组看图。</p>
+      <p>面积按固定网格估算。每组的最小值为独占面积占比，最大值为该组覆盖面积占比。中间值未必可达，重叠的组无法同时达到各自上限。只有内置示例可复制链接，导出文件可能包含敏感数据。</p>
+      <a href="https://github.com/Cysita/scatter-veil/blob/main/README.zh-CN.md" rel="noopener noreferrer" target="_blank">查看完整中文说明</a>
+    </div>
+  </dialog>
+
   <dialog id="info" aria-labelledby="info-title">
     <div class="dialog-inner">
       <div class="dialog-head"><h2 id="info-title">How it works</h2>
@@ -141,6 +199,8 @@
       </div>
       <h3>Change just the order</h3>
       <p>Both plots use every eligible row, the same linear axes and the same opaque circles. In file order the last row is on top. Reversing puts the first row on top. Try “Four rows” for a hand check.</p>
+      <h3>Find the limits for one group</h3>
+      <p>Select a group and compare its limits. Drawing it first leaves its exclusive area visible. Drawing it last reveals its entire footprint. Both use the union of all disks as the denominator. The two blocks keep their internal file order. Intermediate shares can be impossible, and groups that overlap cannot both reach their maximum. Restore orders returns to the original comparison.</p>
       <h3>Read the two denominators</h3>
       <p>Row share counts records. Visible area share counts the fraction of the marked surface showing each group. A location covered by ten dots contributes once. The area that changes group counts locations where the two top colors differ, even if the group totals balance out.</p>
       <h3>Check coordinates separately</h3>
@@ -152,7 +212,7 @@
       <p>Reduce the diameter for nearby points. Split groups to remove cross-group coverage while keeping the axes fixed. Duplicates within a group still overlap. For repeated coordinates, consider showing counts as well.</p>
       <h3>Inspect or import</h3>
       <p>Click a mark to inspect the nearest center and its neighbors. On a focused plot, move with the arrow keys and press Enter. Open or drop one UTF-8 CSV with headers, up to 5 MiB, 12,000 rows, 80 columns and 400,000 data cells. Files stay in memory until you reload or replace them.</p>
-      <button type="button" id="sample" class="text-btn">Save the synthetic Shared trail CSV</button>
+      <p>Use Example CSV below the plots to save a synthetic dataset. Copy demo link opens that example at its default settings. These options are hidden for local files.</p>
     </div>
   </dialog>
 
@@ -164,7 +224,7 @@
       <p id="export-description" class="dialog-text"></p>
       <button type="button" data-format="svg" class="format"><strong>SVG</strong><span>Editable vector figure</span></button>
       <button type="button" data-format="png" class="format"><strong>PNG</strong><span>High-resolution figure · 2×</span></button>
-      <button type="button" data-format="json" class="format"><strong>JSON</strong><span>Both orders, coordinates, row IDs and area counts</span></button>
+      <button type="button" data-format="json" class="format"><strong>JSON</strong><span>Original orders, group limits, any active preview and row data</span></button>
       <p class="explain">Figures include plotted values and labels. JSON includes selected fields and skipped record numbers. Review the file before sharing.</p>
       <p id="save-status" role="status"></p>
     </div>
@@ -181,13 +241,18 @@
         <button class="icon-btn" id="forward" type="button" aria-label="Next position"><svg class="icon"><use href="#i-next"/></svg></button>
       </div>
       <div id="location-note" class="dialog-text" aria-live="polite"></div>
+      <div id="matches" hidden>
+        <span id="match-label" role="status"></span>
+        <button type="button" class="text-btn" id="show-match">Show point</button>
+        <button type="button" class="text-btn" id="next-match">Next match</button>
+      </div>
       <div class="modes" role="group" aria-label="Records to display">
         <button type="button" id="stack" aria-pressed="true">Same position</button>
         <button type="button" id="neighbors" aria-pressed="false">Overlapping</button>
       </div>
       <p id="row-note" class="explain"></p>
       <div id="raw"></div>
-      <div class="paging">
+      <div class="paging" id="paging">
         <button type="button" id="earlier">Previous</button>
         <span id="page-count" role="status"></span>
         <button type="button" id="later">Next</button>

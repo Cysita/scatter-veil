@@ -1,41 +1,79 @@
 # Scatter Veil
 
-**Same data, different picture.** Reverse a scatterplot’s drawing order and measure which groups disappear. Open your own CSV, inspect the records underneath a mark, and export the comparison or a figure with separate panels.
+**Half the rows are orange. Can you find them?** A scatterplot can hide an entire series even when reversing the draw order leaves the picture unchanged. Scatter Veil shows how much of each group can be visible and lets you inspect the rows under a mark.
 
-**[Try the live demo](https://cysita.github.io/scatter-veil/)** · **[Download the offline ZIP](https://github.com/Cysita/scatter-veil/releases/download/v1.0.0/scatter-veil-v1.0.0-offline.zip)** · [Release notes](https://github.com/Cysita/scatter-veil/releases/tag/v1.0.0) · [简体中文](#简体中文) · [Four-row CSV](examples/four-rows.csv) · [How it counts](#how-it-counts)
+**[Try the orange puzzle](https://cysita.github.io/scatter-veil/#demo=hidden-orange)** · **[Offline ZIP](https://github.com/Cysita/scatter-veil/releases/download/v1.1.0/scatter-veil-v1.1.0-offline.zip)** · [简体中文](README.zh-CN.md) · [Example CSV](examples/hidden-orange.csv) · [v1.1.0](https://github.com/Cysita/scatter-veil/releases/tag/v1.1.0)
 
-![A real Scatter Veil session. Each team has 480 rows. North covers 16.2% of the marked surface in file order and 82.6% in reverse.](docs/compare.png)
+[![The same 720 synthetic rows with Orange underneath, then on top. Its estimated visible area goes from zero to 51.4%.](docs/preview.png)](https://cysita.github.io/scatter-veil/#demo=hidden-orange)
 
-Both teams supply **half the rows**. In this synthetic example, reversing only the order changes the top group on **66.4% of the marked area**. The blue and orange disks have identical diameters in both panels.
+Open the demo. Both plots are blue. Choose **Find hidden rows** to see row 2, an orange reading at (1, 20). Rows 1 and 5 are blue at that same position, so either direction buries the orange rows.
 
-## Open it
+Close the inspector and choose **Reveal orange**. A rising series appears. Moving Orange from underneath to the top changes its estimated share of marked area from **0% to 51.4%**. Its share of rows stays at **360 of 720**. Even on top, 240 orange rows remain hidden behind other orange rows.
 
-1. Open the [live demo](https://cysita.github.io/scatter-veil/) or extract the offline ZIP and double-click `index.html`. Keep the neighboring files together. The ZIP includes two sample CSVs in `examples/`. No install, build, account or server is needed.
-2. Choose **Open CSV** or drop a file. Select X, Y and group, check excluded rows, then choose **Draw charts**. The pencil opens the column picker again.
-3. Click a mark to inspect the nearest center. **Same position** lists exact matches. **Nearby** lists other centers whose disks intersect it. Expand a row for the original fields. With a chart focused, use the arrow keys and Enter.
-4. Try a smaller diameter for nearby points. **Split groups** removes cross-group coverage on the same axes. Within-group duplicates still need counts or another encoding.
-5. **Export** saves the current figure as SVG or a 2× PNG. JSON always describes both overlaid orders, even in split view. It includes row numbers, source X/Y strings, exact stacks, exclusions, plot settings and sample counts.
+**Using Observable Plot?** Try [One dot, four observations](https://cysita.github.io/scatter-veil/examples/observable-plot/). At 15 minutes and 22 °C, reverse the order to swap the top reading. Two identical readings stay hidden. Expand the code example to give `Plot.pointer` one target per exact coordinate pair and list every row in a single tip. [Source and CSV](examples/observable-plot/) · [Offline HTML](https://github.com/Cysita/scatter-veil/releases/download/v1.1.0/scatter-veil-v1.1.0-observable-plot.html)
 
-## Three checks before publication
+## Check your own plot
+
+Open [Scatter Veil](https://cysita.github.io/scatter-veil/) or extract the ZIP and double-click `index.html`. Keep the neighboring files together. No installation, build, account or server is needed. CSV processing stays in the browser.
+
+1. **Open CSV** or drop a file. Pick X, Y and group, check excluded rows and choose **Draw charts**. Use the pencil to change columns. Match the actual plotting order, especially if your plotting library draws separate traces.
+2. **Compare orders** shows file order and its reverse. Pick a group and choose **Compare limits** to draw it first and last. You can also click its **Min · Max** values below the plots. **Restore orders** returns to the original pair.
+3. Click a mark, or focus a chart and use the arrow keys and Enter. **Same position** lists records at the nearest center. **Nearby** lists other centers whose disks intersect it. Expand a row for its original fields.
+4. Click a **Hidden** or **Partial** count to jump to the matching records for that group and order. **Next match** advances through the records. **Show point** marks the selected location on the chart.
+5. Reduce the diameter to separate nearby points. Try **Split groups** if positions coincide. Within-group repeats may need labels or counts.
+
+## Five more cases to try
 
 | Try this demo | What to look for |
 | --- | --- |
-| [Four rows](examples/four-rows.csv) | A and B each have two rows. Both occur at (1, 1). The other two positions are separate. A takes one of three disks in file order and two in reverse. |
-| Near misses | No coordinates repeat. Two centers are 6 plot pixels apart. At 12 px diameter about 10.7% of the surface changes group on the default grid. At 2 px it falls to zero. |
-| Hidden middle | A, B, A share one position. Both plots show A. **Overlap map** finds that 100% of the marked area contains multiple groups. B appears in **Split groups**. |
+| [Hidden middle](https://cysita.github.io/scatter-veil/#demo=hidden-middle) | A, B, A share one position. Both plots show A. Choose B and compare limits. B can occupy 0% or 100% of the marked area. No order gives B 50%. |
+| [Near misses](https://cysita.github.io/scatter-veil/#demo=near-misses) | No coordinates repeat. Two centers are 6 plot pixels apart. At 12 px diameter about 10.7% of the area changes group on the default grid. At 2 px it falls to zero. |
+| [Four rows](https://cysita.github.io/scatter-veil/#demo=four-rows) | Check the [CSV](examples/four-rows.csv) by hand. A and B have two rows each. A takes one of three disks in file order and two in reverse. |
+| [No overlap](https://cysita.github.io/scatter-veil/#demo=no-overlap) | Every group keeps its 50% area share under any order. |
+| [Shared trail](https://cysita.github.io/scatter-veil/#demo=shared-trail) | Both teams contribute 480 rows. Reversal alone changes the top group on 66.4% of the marked area with the default settings. |
 
-The main [Shared trail CSV](examples/shared-trail.csv) contains 320 shared waypoints and 160 additional readings per team, sorted by team. The fictional route and all examples are generated locally by [examples.js](examples.js). They illustrate failure modes and make no claim about their prevalence.
+[![Shared trail in Scatter Veil. North covers 16.2% of the marked area in file order and 82.6% in reverse.](docs/compare.png)](https://cysita.github.io/scatter-veil/#demo=shared-trail)
+
+**Example CSV** downloads the selected synthetic dataset. **Copy demo link** shares its original settings. The [Shared trail CSV](examples/shared-trail.csv) contains 320 shared waypoints and 160 additional readings per team. All six examples are generated locally by [examples.js](examples.js).
+
+<details>
+<summary>Recreate the layer swap in a Matplotlib notebook</summary>
+
+Run this from the extracted folder with Matplotlib available. The two blocks keep their internal order. Compare the trends visually. Different chart dimensions and marker sizes can change the measured coverage.
+
+```python
+import csv
+import matplotlib.pyplot as plt
+
+with open("examples/hidden-orange.csv", encoding="utf-8", newline="") as f:
+    rows = list(csv.DictReader(f))
+
+fig, axes = plt.subplots(1, 2, figsize=(10, 3), sharex=True, sharey=True)
+colors = {"Blue": "#2356cb", "Orange": "#f6872e"}
+for ax, top in zip(axes, ["Blue", "Orange"]):
+    ordered = sorted(rows, key=lambda row: row["Series"] == top)
+    ax.scatter([int(r["Time"]) for r in ordered], [int(r["Reading"]) for r in ordered],
+               c=[colors[r["Series"]] for r in ordered], linewidths=0)
+    ax.set_title(f"{top} on top")
+plt.show()
+```
+
+</details>
 
 ## How it counts
 
-The two views use every eligible row, the same color assignment and the same linear axes. File order draws the last eligible row on top. Reversed order draws the first one on top.
+The plots use every eligible row, the same color assignment and the same linear axes. File order draws the last eligible row on top. Reversed order draws the first one on top.
+
+**Why the limits work.** At a sample covered only by group A, every order shows A. Where another group also covers that sample, putting all of A underneath hides it. So A's minimum is its exclusive coverage divided by the union of all disks. Moving all of A to the top shows every sample it covers, giving the maximum. Each preview preserves the order within A and within the remaining rows.
+
+These endpoints are attainable **for one group at a time** on the chosen grid. Intermediate values can be impossible. Groups sharing samples cannot simultaneously reach their maxima. The limits describe sensitivity to ordering. Choosing a representative figure still requires judgment.
 
 | Quantity | Definition |
 | --- | --- |
 | Row share | Group rows divided by all eligible rows. |
-| Exact positions | Distinct numeric (X, Y) pairs. A mixed position has more than one group. A switch means the **first and last rows at that pair** have different groups. Nearby circles are ignored for this count. |
+| Exact positions | Distinct numeric (X, Y) pairs. A mixed position has more than one group. A switch means the two displayed orders have different top groups at that pair, ignoring nearby circles. Split view reports the original comparison. |
 | Hidden, partial, clear | For each row, zero, some or all samples inside its disk remain visible. A later disk from the same group can also hide it. |
-| Visible area share | Visible samples of the group divided by all covered samples. The denominator is the union of the disks. Each covered location counts once. The change column is reversed minus file share in percentage points. |
+| Visible area share | Visible samples of the group divided by all covered samples. Each covered location counts once. Change is reversed minus file share, or last minus first in the limits preview, in percentage points. |
 | Area changing group | Fraction of the union where the visible groups differ between orders. Opposite changes at different locations can cancel in group totals. |
 | Mixed area | Fraction of the union covered by at least two groups. The map separates switches from locations that stay mixed with the same group on top. |
 
@@ -47,7 +85,15 @@ The centers span **480 × 250 plot pixels**, from observed minima to maxima. A c
 
 This is a sensitivity check under a specified rendering model. Match your plotting order and relative marker size before interpreting the result. Different axis ranges, aspect ratios, log scales, strokes, varying sizes and transparency can change coverage. Neither order is guaranteed representative. A zero change can still hide groups.
 
-## Data and privacy
+## Export and privacy
+
+**Export** saves the current figure as SVG or a 2× PNG. The JSON report retains the `scatter-veil/1` fields for the original file and reversed orders, including when previewing or splitting groups.
+
+- Each group adds `minAreaSamples`, `maxAreaSamples`, `minAreaShare` and `maxAreaShare`. Shares are fractions between 0 and 1.
+- `view.mode` is `compare`, `split` or `endpoints`. A preview adds the selected `group`, `changedGroupSamples`, and panels `drawFirst` and `drawLast`. In each panel, `rowOrder` lists source record numbers from bottom to top. `visibleSamplesByRecord` aligns with `records` in original order and `visibleSamplesByGroup` aligns with `groups`.
+- The only shared links contain a built-in demo ID. There is no sharing control for a local file. A demo link always opens the original example, even after you change its columns, view or diameter. No local file name, record, group label or setting is added to the URL.
+
+## Input
 
 - Use a UTF-8, comma-separated file with at least three unique, non-empty headers. Quoted fields, doubled quotes and embedded newlines are supported. Empty physical lines outside quotes are ignored. Record numbers start at 1 after the header.
 - X and Y accept finite decimal or scientific notation. Blank or invalid coordinates and empty groups are excluded with a preview and listed in JSON. Group labels are trimmed, case-sensitive and sorted by JavaScript string order for consistent colors.
@@ -63,13 +109,13 @@ Run the numerical and CSV tests with Node.js 18 or newer. No npm dependencies ar
 node --test tests/analysis.test.js
 ```
 
-The suite includes an independent sample-by-sample implementation, a continuous lens check, input reversal, precision collisions, cancellation and same-group overlap. For optional browser checks, use an environment with Python, [Playwright](https://playwright.dev/python/) and its Chromium installed.
+An independent sample-by-sample implementation enumerates all row permutations on six small cases at both grid sizes. Other checks include a continuous lens calculation, input reversal, precision collisions, cancellation and same-group overlap. For optional browser checks, use an environment with Python, [Playwright](https://playwright.dev/python/) and its Chromium installed.
 
 ```sh
 python tests/browser.py
 ```
 
-The browser test opens the local file offline, exercises the file picker, keyboard and touch paths, reads actual downloads and checks long labels at phone and tablet widths.
+The browser test opens the local file offline, exercises the file picker, keyboard and touch paths, checks demo links and row navigation, reads actual downloads and checks long labels at phone and tablet widths.
 
 For an external cross-check, open the [pinned Seaborn MPG CSV](https://github.com/mwaskom/seaborn-data/blob/2fae127e7dfdb4080e82396c47194c3acb22c86f/mpg.csv) separately. Select `model_year`, `cylinders` and `origin`. The 398 rows give **43 positions, 19 mixed and 12 switches**. The file is not bundled or fetched by the app.
 
@@ -79,8 +125,6 @@ The [Cross Validated question about z-order bias](https://stats.stackexchange.co
 
 ## 简体中文
 
-直接[在线试用](https://cysita.github.io/scatter-veil/)，或[下载离线包](https://github.com/Cysita/scatter-veil/releases/download/v1.0.0/scatter-veil-v1.0.0-offline.zip)，完整解压后双击 `index.html`，无需安装。点 **Open CSV** 选择本地文件，指定 X、Y 和类别列，核对排除行后绘图。两张图只改变绘制顺序。点选散点可查看同坐标原始记录和相交的邻近记录。
-
-**样本占比、同坐标重复和可见面积是三个不同的量。** 两图看起来相同也可能有整组被盖住。试试 *Hidden middle*，再打开 **Overlap map** 或 **Split groups**。面积以固定绘图区内的等大实心圆估算，可用 8 × 8 网格复核。对纳秒时间戳请先用整数减去起点，再导入。文件仅在本地处理，分享 SVG 或 JSON 前请检查其中的观测值。
+[一半记录是橙色的，你能找到它们吗？](https://cysita.github.io/scatter-veil/#demo=hidden-orange) 点 **Reveal orange** 查看被盖住的上升趋势。可直接载入本地 CSV，也可在页面点 **中文** 查看上手指南。详见[完整中文说明](README.zh-CN.md)。
 
 [MIT License](LICENSE) © Cysita

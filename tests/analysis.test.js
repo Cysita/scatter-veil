@@ -146,8 +146,76 @@ function oracle(d, diameter, k) {
     if (new Set(groups).size > 1) shared++;
     if (groups[0] !== groups.at(-1)) changed++;
   }
-  return { union:pixels.size, changed, shared, footprint, file, reverse };
+  return { union:pixels.size, changed, shared, footprint, file, reverse, pixels };
 }
+
+// All permutations are feasible rendering orders. Score them using the independent
+// sample stacks above, with no use of the scanline code or its group counters.
+function* permutations(ids) {
+  if (!ids.length) yield [];
+  for (const id of ids)
+    for (const rest of permutations(ids.filter(i => i !== id))) yield [id, ...rest];
+}
+
+test("group endpoints match every row permutation on exact, partial and triple overlaps", () => {
+  for (const d of [example(3), example(2), example(4), fromLines(["1,1,A","1,1,A"]),
+    fromLines(["0,0,A","1,1,A","1,1,B","1.7,1,C","100,100,B"]),
+    fromLines(["0,0,A","0,0,B","10,10,B","10,10,A"])]) {
+    for (const k of [4,8]) {
+      const base = v.measure(d,8,k), ref = oracle(d,8,k);
+      const ids = d.records.map((_,i) => i);
+      const low = d.labels.map(() => ref.union), high = d.labels.map(() => 0);
+      const areas = order => {
+        const rank = order.map((_,i) => order.indexOf(i));
+        const visible = ids.map(() => 0);
+        for (const stack of ref.pixels.values())
+          visible[stack.reduce((a,b) => rank[a] > rank[b] ? a : b)]++;
+        return visible;
+      };
+      for (const order of permutations(ids)) {
+        const visible = areas(order);
+        d.labels.forEach((label,g) => {
+          const n = sum(visible.filter((_,i) => d.records[i].g === g));
+          low[g] = Math.min(n,low[g]);
+          high[g] = Math.max(n,high[g]);
+        });
+      }
+      assert.equal(sum(low),base.union-base.shared);
+      base.groups.forEach((group,g) => {
+        assert.deepEqual([group.minAreaSamples,group.maxAreaSamples],[low[g],high[g]]);
+        const preview = v.measure(d,8,k,g);
+        assert.equal(preview.groups[g].file.visible,low[g]);
+        assert.equal(preview.groups[g].reverse.visible,high[g]);
+        assert.equal(preview.changed,high[g]-low[g]);
+        for (const mode of ["file","reverse"]) {
+          const selected = ids.filter(i => d.records[i].g === g), rest = ids.filter(i => !selected.includes(i));
+          const order = mode === "file" ? selected.concat(rest) : rest.concat(selected);
+          assert.deepEqual(preview.order[mode],order);
+          assert.deepEqual([...preview[mode]],areas(order));
+          for (const site of d.sites)
+            assert.equal(preview.tops[mode][site.index],order.filter(id => site.ids.includes(id)).at(-1));
+        }
+      });
+    }
+  }
+});
+
+test("hidden orange has half the rows and reappears only when the order changes beyond reversal", () => {
+  const d = data(examples.find(e => e.id === "hidden-orange").csv());
+  assert.deepEqual(d.labels,["Blue","Orange"]);
+  assert.equal(v.colors[1],"#f6872e");
+  assert.deepEqual(d.counts,{rows:720,positions:240,repeated:120,mixed:120,flips:0});
+  for (const k of [4,8]) {
+    const r = v.measure(d,12,k), preview = v.measure(d,12,k,1);
+    assert.equal(r.groups[1].rows,360);
+    assert.equal(r.groups[1].file.hidden,360);
+    assert.equal(r.groups[1].reverse.hidden,360);
+    assert.equal(r.changed,0);
+    assert.equal(preview.groups[1].reverse.visible,r.shared);
+    assert.equal((100*r.shared/r.union).toFixed(1),"51.4");
+    assert.equal(preview.groups[1].reverse.hidden,240);
+  }
+});
 
 test("mixed triple overlaps and fractional centers agree with the independent oracle", () => {
   const d = fromLines(["0,0,A","21.21,4.5,B","21.9,6,C","21.21,4.5,A","22.1,5.1,A","100,100,B"]);
@@ -192,9 +260,26 @@ test("JSON reports both orderings and exclusions without unrelated fields", () =
   assert.equal(out.records[0].fileStatus,"hidden");
 });
 
-test("bundled CSV files match the two offline examples", () => {
-  for (const item of examples.slice(0,2)) {
-    const filename = item.name.toLowerCase().replace(" ","-") + ".csv";
+test("preview JSON preserves the original report and uses source record numbers across exclusions", () => {
+  const d = fromLines(["1,1,A",",0,B","1,1,B","1,1,A"]), r = v.measure(d,12);
+  const original = v.report(d,r), preview = v.report(d,r,v.measure(d,12,4,1));
+  const {view, ...rest} = preview;
+  assert.deepEqual({...rest,view:original.view},original);
+  assert.equal(original.format,"scatter-veil/1");
+  assert.equal(original.groups[1].minAreaShare,0);
+  assert.equal(original.groups[1].maxAreaShare,1);
+  assert.deepEqual(view.drawFirst.rowOrder,[3,1,4]);
+  assert.deepEqual(view.drawLast.rowOrder,[1,4,3]);
+  assert.deepEqual(view.drawLast.visibleSamplesByRecord,[0,r.union,0]);
+  assert.deepEqual(view.drawLast.visibleSamplesByGroup,[0,r.union]);
+  assert.equal(view.changedGroupSamples,r.union);
+  assert.throws(() => v.measure(d,12,4,5), /Unknown group/);
+});
+
+test("bundled CSV files match the three offline examples", () => {
+  for (const id of ["shared-trail","four-rows","hidden-orange"]) {
+    const item = examples.find(e => e.id === id);
+    const filename = id + ".csv";
     const csv = fs.readFileSync(path.join(__dirname,"../examples",filename),"utf8");
     assert.deepEqual(v.parseCSV(csv),v.parseCSV(item.csv()));
   }
