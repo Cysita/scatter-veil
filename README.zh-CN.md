@@ -2,7 +2,7 @@
 
 **一半记录是橙色的，你能找到它们吗？** 有时把绘制顺序完全颠倒，两张图依然会漏掉同一组数据。Scatter Veil 可以找出这些记录，并估算指定组在不同绘制顺序下最少和最多能露出多少面积。
 
-**[打开橙色示例](https://cysita.github.io/scatter-veil/#demo=hidden-orange)** · **[下载离线包](https://github.com/Cysita/scatter-veil/releases/download/v1.1.0/scatter-veil-v1.1.0-offline.zip)** · [示例 CSV](examples/hidden-orange.csv) · [English](README.md) · [v1.1.0](https://github.com/Cysita/scatter-veil/releases/tag/v1.1.0)
+**[打开橙色示例](https://cysita.github.io/scatter-veil/#demo=hidden-orange)** · **[下载离线包](https://github.com/Cysita/scatter-veil/releases/download/v1.2.0/scatter-veil-v1.2.0-offline.zip)** · [示例 CSV](examples/hidden-orange.csv) · [English](README.md) · [v1.2.0](https://github.com/Cysita/scatter-veil/releases/tag/v1.2.0)
 
 [![同样的 720 行合成数据，橙色在底层时完全不可见，移到顶层后显出上升趋势。](docs/preview.png)](https://cysita.github.io/scatter-veil/#demo=hidden-orange)
 
@@ -14,7 +14,9 @@
 
 橙色始终占 **360 / 720 行**。用默认 12 像素直径和 4 × 4 网格估算，橙色占标记面积的比例从 **0%** 增至 **51.4%**。即使放在最上层，仍有 240 条橙色记录被其他橙点盖住。面积占比、行数占比和能看见的行数是三个不同的量。
 
-**用 Observable Plot 画图时**，可以试试[一个点，四条观测](https://cysita.github.io/scatter-veil/examples/observable-plot/#row=11&order=file&lang=zh)。在第 15 分钟、22 °C 处，反转顺序会改变顶层记录，两条完全相同的观测始终被挡住。展开示例代码，看看如何把坐标完全相同的点分成一组，让 `Plot.pointer` 在一个提示框里列出组内所有记录。[源码和 CSV](examples/observable-plot/) · [单文件离线版](https://github.com/Cysita/scatter-veil/releases/download/v1.1.0/scatter-veil-v1.1.0-observable-plot.html)
+想把这些记录带回原表？在检查器的 **Same position** 页点 **Position CSV**，可一次下载同坐标的五条记录，包括三条内容完全相同的橙色观测。也可以[导出全部记录，在 pandas 里重画](#从遮挡诊断到重新绘图)。
+
+**用 Observable Plot 画图时**，可以试试[一个点，四条观测](https://cysita.github.io/scatter-veil/examples/observable-plot/#row=11&order=file&lang=zh)。在第 15 分钟、22 °C 处，反转顺序会改变顶层记录，两条完全相同的观测始终被挡住。展开示例代码，看看如何把坐标完全相同的点分成一组，让 `Plot.pointer` 在一个提示框里列出组内所有记录。[源码和 CSV](examples/observable-plot/) · [单文件离线版](https://github.com/Cysita/scatter-veil/releases/download/v1.2.0/scatter-veil-v1.2.0-observable-plot.html)
 
 ## 用自己的 CSV 检查
 
@@ -27,6 +29,32 @@
 | 具体是哪条记录？ | 点图上的点，或聚焦图表后用方向键和回车键。**Same position** 列出同坐标记录，**Nearby** 列出与该圆相交的邻点。展开记录可查看所有原始字段。 |
 | 怎么逐个找被遮住的点？ | 点表格里 **Hidden** 或 **Partial** 下的数字，分别找完全或部分被盖住的行。**Next match** 跳到下一条，**Show point** 回到图上圈出这个位置。 |
 | 缩小点径能解决吗？ | 拖动 **Diameter**。如果坐标完全相同，缩小点径也分不开。可用 **Split groups** 在相同坐标轴上分组查看，组内重复还需标注计数。 |
+
+## 从遮挡诊断到重新绘图
+
+打开[橙色示例](https://cysita.github.io/scatter-veil/#demo=hidden-orange)，依次点 **Reveal orange → Export → CSV**。保留 **All records**，点 **Add X, Y & group**，再点 **Download CSV**。[查看导出界面](docs/row-export.png)
+
+在 Notebook 里，先查第 2 行同坐标的全部记录，再筛出只有把橙色放到顶层才露出的 120 行。
+
+```python
+import pandas as pd
+
+r = pd.read_csv("scatter-veil-rows-with-source.csv", na_filter=False)
+stack = r[r.position_id == r.loc[r.row == 2, "position_id"].item()]
+print(stack[["row", "file_top_row", "reverse_top_row", "last_top_row"]])
+revealed = r.query('file_status == "hidden" and reverse_status == "hidden" and last_status != "hidden"')
+print(len(revealed))  # 120
+```
+
+顶层从第 5 行换到第 1 行，再换到第 4 行。第 2、3 行依然看不到。把导出的 CSV 放到离线包的 `index.html` 旁边，在该目录用装有 pandas 和 Matplotlib 的 Python 运行[示例脚本](examples/redraw.py)。
+
+```sh
+python examples/redraw.py scatter-veil-rows-with-source.csv
+```
+
+脚本会先和原始示例逐行核对，再打印这五条记录，并在 CSV 旁生成 PNG。下排分组绘图，同组同坐标的观测用圆面积表示次数。橙色组的 360 条记录落在 120 个位置上。
+
+[![上排对比绘图顺序，下排分组并用圆面积表示同坐标记录数。](docs/redraw.png)](examples/redraw.py)
 
 ## 五个可以直接复做的例子
 
@@ -54,6 +82,16 @@
 **适用范围**　圆心按线性坐标映射到 480 × 250 绘图像素。圆点等大、不透明、无描边，直径可选 2–24 像素。每个像素按 4 × 4 或 8 × 8 网格采样，细小边缘可能漏检。**Hidden** 表示该行没有采样点露出，**Partial** 表示部分露出，**Clear** 表示全部露出。同组记录也会互相遮挡。换用对数轴、透明度、描边、不同点径或画幅后，实际图形可能不同。
 
 ## 文件、分享与导出
+
+**Export → CSV** 每条输入记录占一行，保留被排除的行。**Repeated positions CSV** 只保留重复位置的全部有效记录。**Position CSV** 导出当前坐标的所有页，排除附近的其他圆心。
+
+- `row` 是表头后从 1 开始的逻辑记录号。排序、过滤前先用同一份原表的稳定编号或字段核对，再按 `row` 关联。只看行数相等可能错配。表格可先筛选 `file_status = hidden`，记下 `position_id`，取消筛选后在整表查这个位置。
+- `same_xy_count` 统计同坐标的有效行。每个顺序给出 `*_status`、`*_visible_samples`、同坐标顶层行号 `*_top_row` 和从下到上的绘制次序 `*_rank`。顶层也可能被邻点盖住。分组视图保留原顺序和反转顺序，端点预览额外提供 `first_*` 和 `last_*`。子集沿用全图测量结果。排除行标为 `excluded`，原因见 `excluded_reason`。[字段说明](README.md#export-and-privacy)
+- 默认不导出原始列名和内容，编号和重复关系仍可能透露信息。勾选的列会随文件导出，文件名增加 `-with-source`，全表模式下也包括排除行的原值。重新打开或切换范围时会清空勾选。
+- 按 UTF-8、逗号分隔导入。原始表头以 `source_N:` 开头，所有原值都加 `text:`，降低公式误执行和前导零丢失的风险。百分号、引号、分隔符、换行及末尾空白会转义。用 Python 的 `from urllib.parse import unquote`，对这些列的列名或值执行一次 `unquote(cell.split(":", 1)[1])` 可还原原文。表格中保留前缀，切勿把解码后的不可信内容直接粘回单元格。超长字段请用程序读原始下载文件。
+- 在 R 中可用 `read.csv("scatter-veil-rows-with-source.csv", check.names = FALSE, fileEncoding = "UTF-8-BOM")` 保留导出的列名。
+
+### 输入与其他格式
 
 - 使用带表头的 UTF-8 逗号分隔文件，表头至少三列，名称非空且唯一。上限为 5 MiB、12,000 条记录、80 列、400,000 个数据单元格、8 个类别。行号从表头后的第一条记录起算，空白物理行忽略。
 - 无效坐标和空类别会在预览中提示，并列入 JSON 排除清单。类别去掉首尾空白，区分大小写。坐标使用双精度，绝对值超过 9,007,199,254,740,991、不同十进制值被舍入为同一数值或范围过窄时会提示。纳秒时间戳应先用整数减去起点。

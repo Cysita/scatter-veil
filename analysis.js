@@ -13,7 +13,7 @@ const Veil = (() => {
     text = text.replace(/^\uFEFF/, "");
     if (/[\x00-\x08\x0B\x0C\x0E-\x1F\uFFFE\uFFFF]/.test(text))
       throw Error("Unexpected control character. Choose a plain UTF-8 CSV.");
-    let headers, row = [], field = "", quoted = false, afterQuote = false, started = false;
+    let headers, rawHeaders, row = [], field = "", quoted = false, afterQuote = false, started = false;
     const rows = [];
     function endField() {
       row.push(field);
@@ -25,6 +25,7 @@ const Veil = (() => {
       if (!started) return;
       endField();
       if (!headers) {
+        rawHeaders = row;
         headers = row.map(s => s.trim());
         if (headers.length < 3) throw Error("Use a comma-separated header with at least three columns.");
         if (headers.some(s => !s) || new Set(headers).size !== headers.length)
@@ -62,7 +63,7 @@ const Veil = (() => {
     if (quoted) throw Error("A quoted field is missing its closing quote.");
     endRow();
     if (!rows.length) throw Error("Include a header and at least one data record.");
-    return { headers, rows };
+    return { headers, rawHeaders, rows };
   }
 
   function number(value) {
@@ -365,6 +366,80 @@ const Veil = (() => {
     };
   }
 
-  return { LIMIT, WIDTH, HEIGHT, MAX_DIAMETER, colors, integer, parseCSV, number, suggest, prepare, measure, status, intersects, report };
+  // Keep a logical source record per row, even across exclusions or identical
+  // measurements. Never expand a stack into all pairs of observations.
+  function selectRows(data, scope = "all", position) {
+    const { records, sites, skipped, table } = data;
+    const entry = id => ({ row:records[id].row, id });
+    if (scope === "position") {
+      if (!Number.isInteger(position) || !sites[position]) throw Error("Unknown position.");
+      return sites[position].ids.map(entry);
+    }
+    if (scope === "repeated")
+      return records.flatMap((r,id) => sites[r.site].ids.length > 1 ? [entry(id)] : []);
+    if (scope !== "all") throw Error("Unknown row selection.");
+    const rows = Array(table.rows.length);
+    records.forEach((r,id) => { rows[r.row-1] = entry(id); });
+    for (const skip of skipped) rows[skip.row-1] = skip;
+    return rows;
+  }
+
+  // User strings never start a cell. Prefix even empty, numeric or formula-like
+  // values. Escape delimiters, quotes, line breaks, literal % and trailing
+  // whitespace (some readers trim headers, including our own input parser).
+  // Remove the fixed prefix and percent-decode once to recover the source text.
+  const encodeField = s => s.replace(/[%,";|\t\r\n\u0085\u2028\u2029]|\s$/g, encodeURIComponent);
+
+  function rowCSV(data, base, view = base, { scope = "all", position, columns = [], split = false } = {}) {
+    const { records, sites, table } = data;
+    const rows = selectRows(data, scope, position);
+    if (!rows.length) throw Error("No rows in this selection.");
+    if (new Set(columns).size !== columns.length ||
+        columns.some(i => !Number.isInteger(i) || !table.headers[i])) throw Error("Invalid source columns.");
+    if (base.target !== null || base.diameter !== view.diameter || base.scale !== view.scale ||
+        (split && view.target !== null)) throw Error("Incompatible plot settings.");
+
+    const preview = view.target !== null;
+    const panels = [["file", base, "file"], ["reverse", base, "reverse"]];
+    if (preview) panels.push(["first", view, "file"], ["last", view, "reverse"]);
+    // Invert the full draw orders once. A subset still describes the original plot.
+    const ranks = panels.map(([,result,mode]) => {
+      const rank = new Uint32Array(records.length);
+      result.order[mode].forEach((id,i) => { rank[id] = i + 1; });
+      return rank;
+    });
+    const source = table.rawHeaders || table.headers;
+    const header = ["row", "position_id", "same_xy_count", "group_id", "mixed_xy", "excluded_reason",
+      ...panels.map(([name]) => name + "_status"), "footprint_samples",
+      ...panels.flatMap(([name]) => [name + "_visible_samples", name + "_top_row", name + "_rank"]),
+      "view", "target_group_id", "diameter_px", "grid", "x_column", "y_column", "group_column",
+      "input_rows", "scope", "format", ...columns.map(i => "source_" + (i+1) + ":" + encodeField(source[i]))];
+    const settings = [preview ? "endpoints" : split ? "split" : "compare", preview ? view.target+1 : "",
+      base.diameter, base.scale, ...data.columns.map(i => i+1), table.rows.length, scope, "scatter-veil-rows/1"];
+    const lines = [header.join(",")];
+    for (const {row, id, fields} of rows) {
+      const raw = table.rows[row-1], values = [row];
+      if (fields) {
+        const reasons = fields.map(field => {
+          const column = data.columns[["X","Y","group"].indexOf(field)];
+          return (raw[column].trim() ? "invalid_" : "missing_") + field.toLowerCase();
+        });
+        values.push("", "", "", "", reasons.join(" "), ...panels.map(() => "excluded"),
+          "", ...Array(3 * panels.length).fill(""));
+      } else {
+        const record = records[id], site = sites[record.site], total = base.footprints[id];
+        values.push(site.index+1, site.ids.length, record.g+1, Number(site.mixed), "",
+          ...panels.map(([,result,mode]) => status(result[mode][id], total)), total);
+        panels.forEach(([,result,mode],i) =>
+          values.push(result[mode][id], records[result.tops[mode][site.index]].row, ranks[i][id]));
+      }
+      values.push(...settings, ...columns.map(i => "text:" + encodeField(raw[i])));
+      lines.push(values.join(","));
+    }
+    return "\uFEFF" + lines.join("\r\n") + "\r\n";
+  }
+
+  return { LIMIT, WIDTH, HEIGHT, MAX_DIAMETER, colors, integer, parseCSV, number, suggest, prepare,
+    measure, status, intersects, report, selectRows, rowCSV };
 })();
 if (typeof module !== "undefined") module.exports = Veil;

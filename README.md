@@ -2,7 +2,7 @@
 
 **Half the rows are orange. Can you find them?** A scatterplot can hide an entire series even when reversing the draw order leaves the picture unchanged. Scatter Veil shows how much of each group can be visible and lets you inspect the rows under a mark.
 
-**[Try the orange puzzle](https://cysita.github.io/scatter-veil/#demo=hidden-orange)** · **[Offline ZIP](https://github.com/Cysita/scatter-veil/releases/download/v1.1.0/scatter-veil-v1.1.0-offline.zip)** · [简体中文](README.zh-CN.md) · [Example CSV](examples/hidden-orange.csv) · [v1.1.0](https://github.com/Cysita/scatter-veil/releases/tag/v1.1.0)
+**[Try the orange puzzle](https://cysita.github.io/scatter-veil/#demo=hidden-orange)** · **[Offline ZIP](https://github.com/Cysita/scatter-veil/releases/download/v1.2.0/scatter-veil-v1.2.0-offline.zip)** · [简体中文](README.zh-CN.md) · [Example CSV](examples/hidden-orange.csv) · [v1.2.0](https://github.com/Cysita/scatter-veil/releases/tag/v1.2.0)
 
 [![The same 720 synthetic rows with Orange underneath, then on top. Its estimated visible area goes from zero to 51.4%.](docs/preview.png)](https://cysita.github.io/scatter-veil/#demo=hidden-orange)
 
@@ -10,7 +10,9 @@ Open the demo. Both plots are blue. Choose **Find hidden rows** to see row 2, an
 
 Close the inspector and choose **Reveal orange**. A rising series appears. Moving Orange from underneath to the top changes its estimated share of marked area from **0% to 51.4%**. Its share of rows stays at **360 of 720**. Even on top, 240 orange rows remain hidden behind other orange rows.
 
-**Using Observable Plot?** Try [One dot, four observations](https://cysita.github.io/scatter-veil/examples/observable-plot/). At 15 minutes and 22 °C, reverse the order to swap the top reading. Two identical readings stay hidden. Expand the code example to give `Plot.pointer` one target per exact coordinate pair and list every row in a single tip. [Source and CSV](examples/observable-plot/) · [Offline HTML](https://github.com/Cysita/scatter-veil/releases/download/v1.1.0/scatter-veil-v1.1.0-observable-plot.html)
+**Want those rows back?** Use **Position CSV** in the inspector to recover all five observations, including the three identical orange ones. Or [export every row and redraw the plot with pandas](#from-a-hidden-point-to-a-new-figure).
+
+**Using Observable Plot?** Try [One dot, four observations](https://cysita.github.io/scatter-veil/examples/observable-plot/). At 15 minutes and 22 °C, reverse the order to swap the top reading. Two identical readings stay hidden. Expand the code example to give `Plot.pointer` one target per exact coordinate pair and list every row in a single tip. [Source and CSV](examples/observable-plot/) · [Offline HTML](https://github.com/Cysita/scatter-veil/releases/download/v1.2.0/scatter-veil-v1.2.0-observable-plot.html)
 
 ## Check your own plot
 
@@ -21,6 +23,32 @@ Open [Scatter Veil](https://cysita.github.io/scatter-veil/) or extract the ZIP a
 3. Click a mark, or focus a chart and use the arrow keys and Enter. **Same position** lists records at the nearest center. **Nearby** lists other centers whose disks intersect it. Expand a row for its original fields.
 4. Click a **Hidden** or **Partial** count to jump to the matching records for that group and order. **Next match** advances through the records. **Show point** marks the selected location on the chart.
 5. Reduce the diameter to separate nearby points. Try **Split groups** if positions coincide. Within-group repeats may need labels or counts.
+
+## From a hidden point to a new figure
+
+In the [orange demo](https://cysita.github.io/scatter-veil/#demo=hidden-orange), choose **Reveal orange → Export → CSV**. Leave **All records** selected, click **Add X, Y & group**, then **Download CSV**. [See the export dialog](docs/row-export.png).
+
+In a notebook, look up the entire stack behind row 2, then find the 120 rows that only appear when Orange moves to the top.
+
+```python
+import pandas as pd
+
+r = pd.read_csv("scatter-veil-rows-with-source.csv", na_filter=False)
+stack = r[r.position_id == r.loc[r.row == 2, "position_id"].item()]
+print(stack[["row", "file_top_row", "reverse_top_row", "last_top_row"]])
+revealed = r.query('file_status == "hidden" and reverse_status == "hidden" and last_status != "hidden"')
+print(len(revealed))  # 120
+```
+
+The top record changes from **5** in file order to **1** in reverse and **4** with Orange last. Rows 2 and 3 are still hidden. To show the repeats, run the [pandas and Matplotlib example](examples/redraw.py) from the extracted folder with the download alongside `index.html`.
+
+```sh
+python examples/redraw.py scatter-veil-rows-with-source.csv
+```
+
+It checks the selected fields against the original 720 records, prints the five rows, then writes a PNG next to the CSV. The lower panels count observations per series and position. All 360 orange readings contribute to 120 dots.
+
+[![File order hides Orange. Drawing Orange last exposes 120 rows. Separate panels show the repeat counts.](docs/redraw.png)](examples/redraw.py)
 
 ## Five more cases to try
 
@@ -87,6 +115,30 @@ This is a sensitivity check under a specified rendering model. Match your plotti
 
 ## Export and privacy
 
+**Export → CSV** downloads one record per logical input row, including exclusions. **Repeated positions CSV** keeps every eligible record at a shared coordinate pair. **Position CSV** on **Same position** includes the entire stack across all pages. Nearby circles can hide a stack's top row even when no other row has the same coordinates.
+
+No source headers or cell values are included by default. IDs and patterns can still identify observations. Choosing columns adds `-with-source` to the filename and includes those fields even for excluded rows in **All records**. Opening the dialog or changing the scope clears the selection.
+
+<details>
+<summary>CSV fields, spreadsheet import and safe decoding</summary>
+
+| Fields in `scatter-veil-rows/1` | Meaning |
+| --- | --- |
+| `row`, `position_id`, `same_xy_count`, `mixed_xy` | Source record number, numeric XY pair in first-seen order, eligible rows at the pair, and 1 if multiple groups occur there. |
+| `group_id`, `target_group_id` | Group in legend order and the group moved in a limits preview. IDs, column numbers and ranks start at 1 and apply only to this analysis. |
+| `file_*`, `reverse_*` | Each order has `status`, `visible_samples`, `top_row` at the exact XY and bottom-to-top `rank`. Divide visible samples by `footprint_samples` for the row's visible fraction. Split view keeps the overlaid orders. |
+| `first_*`, `last_*` | Extra columns for the two orders in **Compare limits**. Subsets retain full-plot ranks and measurements. |
+| `excluded_reason` | Space-separated missing or invalid fields, e.g. `invalid_x missing_group`. Excluded records have status `excluded` and blank measurements. |
+| `view`, `scope`, `input_rows`, `diameter_px`, `grid`, `x_column`, `y_column`, `group_column` | View, selected rows, original size, disk diameter, samples per axis per pixel and original column mapping. |
+
+Join on `row` in the **same input** before sorting or filtering. Verify a stable ID or the original fields first. Equal row counts cannot establish a match. In a spreadsheet import as UTF-8 with a comma separator. Filter `file_status` to `hidden`, then filter `position_id` in the full table to recover peers.
+
+In R, preserve the [original column names](https://stat.ethz.ch/R-manual/R-devel/library/utils/html/read.table.html) and [read the UTF-8 BOM](https://stat.ethz.ch/R-manual/R-devel/library/base/html/connections.html) with `read.csv("scatter-veil-rows-with-source.csv", check.names = FALSE, fileEncoding = "UTF-8-BOM")`.
+
+Opt-in headers start with `source_N:` and every value starts with `text:`, including empty strings, leading zeros and formula-like text. Percent signs, quotes, separators, line breaks and final whitespace are escaped. In Python use `from urllib.parse import unquote` and `unquote(cell.split(":", 1)[1])` **once** on an opted-in field or header. Preserve the original CSV for long values that exceed [spreadsheet limits](https://support.microsoft.com/en-us/excel/excel-specifications-and-limits). Decoded content is untrusted. Keep the prefixes in spreadsheets and avoid [putting decoded values back into spreadsheet cells](https://owasp.org/www-community/attacks/CSV_Injection).
+
+</details>
+
 **Export** saves the current figure as SVG or a 2× PNG. The JSON report retains the `scatter-veil/1` fields for the original file and reversed orders, including when previewing or splitting groups.
 
 - Each group adds `minAreaSamples`, `maxAreaSamples`, `minAreaShare` and `maxAreaShare`. Shares are fractions between 0 and 1.
@@ -109,19 +161,21 @@ Run the numerical and CSV tests with Node.js 18 or newer. No npm dependencies ar
 node --test tests/analysis.test.js
 ```
 
-An independent sample-by-sample implementation enumerates all row permutations on six small cases at both grid sizes. Other checks include a continuous lens calculation, input reversal, precision collisions, cancellation and same-group overlap. For optional browser checks, use an environment with Python, [Playwright](https://playwright.dev/python/) and its Chromium installed.
+An independent sample-by-sample implementation enumerates all row permutations on six small cases at both grid sizes. Other checks include a continuous lens calculation, input reversal, precision collisions, cancellation and same-group overlap. For optional browser checks, use Python 3.10+, [Playwright](https://playwright.dev/python/) and its Chromium.
 
 ```sh
 python tests/browser.py
 ```
 
-The browser test opens the local file offline, exercises the file picker, keyboard and touch paths, checks demo links and row navigation, reads actual downloads and checks long labels at phone and tablet widths.
+The browser test opens the local file offline, exercises the file picker, keyboard and touch paths, checks both demos' links and row navigation, reads actual downloads and checks long labels at phone and tablet widths.
 
 For an external cross-check, open the [pinned Seaborn MPG CSV](https://github.com/mwaskom/seaborn-data/blob/2fae127e7dfdb4080e82396c47194c3acb22c86f/mpg.csv) separately. Select `model_year`, `cylinders` and `origin`. The 398 rows give **43 positions, 19 mixed and 12 switches**. The file is not bundled or fetched by the app.
 
 ## Background
 
 The [Cross Validated question about z-order bias](https://stats.stackexchange.com/questions/11984/how-can-i-remove-the-z-order-bias-of-a-coloured-scatter-plot) asks how to handle points hidden by later groups. [Datashader’s Plotting Pitfalls](https://datashader.org/user_guide/Plotting_Pitfalls.html#overplotting) illustrates how equally frequent groups can look unequal. Scatter Veil turns that comparison into a local check on a particular CSV, down to the contributing rows.
+
+The row export addresses two related questions. Which drawing order would expose a crowded series, as in [Seaborn #3830](https://github.com/mwaskom/seaborn/issues/3830)? Which other observations share a hovered position, as in [Plotly.js #8113](https://github.com/plotly/plotly.js/issues/8113)? Draw ranks and position IDs let you investigate both in your own data.
 
 ## 简体中文
 

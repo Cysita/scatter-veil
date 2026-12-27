@@ -128,7 +128,10 @@
     <div id="details"></div>
     <p class="explain" id="limits-note">Each group reaches its own minimum when drawn first and maximum when drawn last. Intermediate shares may be impossible. Overlapping groups cannot all reach their maxima together.</p>
     <section class="exact" aria-labelledby="exact-heading">
-      <h2 id="exact-heading">At identical coordinates</h2>
+      <div class="csv-heading">
+        <h2 id="exact-heading">At identical coordinates</h2>
+        <button type="button" id="repeated-csv" class="text-btn" hidden><svg class="icon" aria-hidden="true"><use href="#i-out"/></svg>Repeated positions CSV</button>
+      </div>
       <div id="positions"></div>
       <p class="explain" id="advice"></p>
     </section>
@@ -185,6 +188,7 @@
       <button type="button" class="primary" id="start-orange">打开橙色示例</button>
       <h3>查一条被盖住的记录</h3>
       <p>点散点，或点表格里 <b>Hidden</b>、<b>Partial</b> 下的数字。<b>Same position</b> 列出同坐标记录，<b>Nearby</b> 列出相交的邻点。展开一行可看原始字段。</p>
+      <p>点 <b>Position CSV</b> 下载该坐标的所有记录，或用 <b>Export → CSV</b> 导出逐行可见性、顶层行号和排除原因。默认只带诊断结果和编号。勾选的原始列会带出列名和内容，值以 <b>text:</b> 开头，特殊字符用百分号转义。</p>
       <h3>用自己的 CSV 复查</h3>
       <p>点 <b>Open CSV</b> 选择 UTF-8 文件，指定 X、Y 和类别，检查排除行后点 <b>Draw charts</b>。用 <b>Compare limits</b> 比较所选组先画与后画的结果，<b>Restore orders</b> 还原，<b>Split groups</b> 分组看图。</p>
       <p>面积按固定网格估算。每组的最小值为独占面积占比，最大值为该组覆盖面积占比。中间值未必可达，重叠的组无法同时达到各自上限。只有内置示例可复制链接，导出文件可能包含敏感数据。</p>
@@ -213,6 +217,7 @@
       <h3>Inspect or import</h3>
       <p>Click a mark to inspect the nearest center and its neighbors. On a focused plot, move with the arrow keys and press Enter. Open or drop one UTF-8 CSV with headers, up to 5 MiB, 12,000 rows, 80 columns and 400,000 data cells. Files stay in memory until you reload or replace them.</p>
       <p>Use Example CSV below the plots to save a synthetic dataset. Copy demo link opens that example at its default settings. These options are hidden for local files.</p>
+      <p>Export → CSV gives one row per input record. Join by row before any sorting or filtering. A position ID links all rows at one numeric coordinate pair. The top row at that pair can still be covered by neighbors. Choose Position CSV in the inspector to get just that stack.</p>
     </div>
   </dialog>
 
@@ -222,6 +227,7 @@
         <button type="button" class="icon-btn" aria-label="Close" data-close><svg class="icon"><use href="#i-close"/></svg></button>
       </div>
       <p id="export-description" class="dialog-text"></p>
+      <button type="button" id="csv-options" class="format" aria-haspopup="dialog"><strong>CSV</strong><span>Row visibility, exact matches and exclusions</span><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></button>
       <button type="button" data-format="svg" class="format"><strong>SVG</strong><span>Editable vector figure</span></button>
       <button type="button" data-format="png" class="format"><strong>PNG</strong><span>High-resolution figure · 2×</span></button>
       <button type="button" data-format="json" class="format"><strong>JSON</strong><span>Original orders, group limits, any active preview and row data</span></button>
@@ -230,9 +236,36 @@
     </div>
   </dialog>
 
+  <dialog id="row-export" aria-labelledby="csv-title">
+    <div class="dialog-inner">
+      <div class="dialog-head"><h2 id="csv-title">Row visibility CSV</h2>
+        <button type="button" class="icon-btn" aria-label="Close" data-close><svg class="icon"><use href="#i-close"/></svg></button>
+      </div>
+      <select id="csv-scope" aria-label="Rows to export"></select>
+      <p class="dialog-text" id="csv-summary"></p>
+      <table id="csv-preview" aria-label="Preview of selected records"></table>
+      <p class="explain" id="csv-note"></p>
+      <div class="csv-heading">
+        <h3 id="fields-heading">Source columns</h3>
+        <div class="csv-tools">
+          <button type="button" class="text-btn" id="csv-plotted">Add X, Y &amp; group</button>
+          <button type="button" class="text-btn" id="csv-clear">Clear</button>
+        </div>
+      </div>
+      <div id="csv-fields" role="group" aria-labelledby="fields-heading"></div>
+      <p id="csv-privacy" class="explain" role="status"></p>
+      <div class="actions">
+        <button type="button" data-close>Cancel</button>
+        <button type="button" class="primary" id="save-csv"><svg class="icon" aria-hidden="true"><use href="#i-out"/></svg>Download CSV</button>
+      </div>
+      <p id="csv-status" role="status"></p>
+    </div>
+  </dialog>
+
   <dialog id="inspector" aria-labelledby="inspect-title">
     <div class="dialog-inner">
       <div class="dialog-head"><h2 id="inspect-title">Inspect rows</h2>
+        <button type="button" id="position-csv" class="text-btn" aria-haspopup="dialog"><svg class="icon" aria-hidden="true"><use href="#i-out"/></svg>Position CSV</button>
         <button type="button" class="icon-btn" aria-label="Close" data-close><svg class="icon"><use href="#i-close"/></svg></button>
       </div>
       <div class="navigate">

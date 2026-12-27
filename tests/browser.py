@@ -1,8 +1,11 @@
 """Optional offline browser smoke test. Requires Python Playwright and its Chromium."""
+import csv
+import io
 import json
 import struct
 import xml.etree.ElementTree as ET
 from pathlib import Path
+from urllib.parse import unquote
 
 from playwright.sync_api import sync_playwright
 
@@ -22,6 +25,15 @@ def download(page, fmt):
     with page.expect_download() as event:
         page.locator('[data-format="' + fmt + '"]').click()
     return event.value.path().read_bytes()
+
+
+def download_rows(page, suffix):
+    with page.expect_download() as event:
+        page.locator("#save-csv").click()
+    assert event.value.suggested_filename == f"scatter-veil-{suffix}.csv"
+    blob = event.value.path().read_bytes()
+    assert blob.startswith(b"\xef\xbb\xbf")
+    return list(csv.DictReader(io.StringIO(blob.decode("utf-8-sig"), newline="")))
 
 
 def desktop(page):
@@ -62,6 +74,18 @@ def desktop(page):
     assert report["view"]["drawLast"]["visibleSamplesByGroup"][1] == report["groups"][1]["maxAreaSamples"]
     assert report["groups"][1]["file"]["hidden"] == 360
     assert download(page, "png").startswith(b"\x89PNG")
+    page.locator("#csv-options").click()
+    rows = download_rows(page, "rows")
+    assert len(rows) == 720 and not any(k.startswith("source_") for k in rows[0])
+    assert sum(r["last_status"] == "hidden" and r["group_id"] == "2" for r in rows) == 240
+    assert [int(r["row"]) for r in sorted(rows, key=lambda r: int(r["last_rank"]))] == report["view"]["drawLast"]["rowOrder"]
+    assert [int(r["last_visible_samples"]) for r in rows] == report["view"]["drawLast"]["visibleSamplesByRecord"]
+    page.locator("#csv-plotted").click()
+    with (ROOT / "examples/hidden-orange.csv").open() as f:
+        original = list(csv.DictReader(f))
+    for row, raw in zip(download_rows(page, "rows-with-source"), original, strict=True):
+        assert [row[f"source_{i}:{k}"] for i,k in enumerate(raw,1)] == ["text:" + v for v in raw.values()]
+    page.keyboard.press("Escape")
     page.keyboard.press("Escape")
     page.locator("#focus-group").select_option("0")
     assert "Blue on top" in page.locator(".reverse h2").inner_text()
@@ -77,10 +101,10 @@ def desktop(page):
     page.evaluate('() => {navigator.clipboard.writeText = async () => {throw Error("unavailable")}}')
     page.locator("#share").click()
     assert page.locator("#share-url").input_value() == page.evaluate("window.copied")
-    with page.expect_download() as csv:
+    with page.expect_download() as example:
         page.locator("#sample").click()
-    assert csv.value.suggested_filename == "hidden-orange.csv"
-    assert csv.value.path().read_text() == (ROOT / "examples/hidden-orange.csv").read_text()
+    assert example.value.suggested_filename == "hidden-orange.csv"
+    assert example.value.path().read_text() == (ROOT / "examples/hidden-orange.csv").read_text()
     page.goto((ROOT / "index.html").as_uri() + "#demo=shared-trail")
     page.locator("#source option[value='0']:checked").wait_for(state="attached")
     assert page.locator("#diameter").input_value() == "12"
@@ -115,6 +139,7 @@ def desktop(page):
     page.locator("#inspect").click()
     page.locator("#forward").click()
     page.locator("#neighbors").click()
+    assert page.locator("#position-csv").is_hidden()
     assert page.locator("#raw details").count() == 1
     assert "partial" in page.locator("#raw").inner_text()
     page.keyboard.press("Escape")
@@ -191,6 +216,12 @@ def desktop(page):
     assert page.locator("#page-count").inner_text() == "2 / 2"
     assert page.locator(".matched").get_attribute("data-id") == "15"
     assert "Secret" in page.locator(".matched").inner_text()
+    page.locator("#position-csv").click()
+    rows = download_rows(page, "position-1")
+    assert [int(r["row"]) for r in rows] == list(range(1, 18))
+    assert "Secret" not in str(rows)
+    page.keyboard.press("Escape")
+    assert page.locator("#page-count").inner_text() == "2 / 2"
     page.keyboard.press("Escape")
     page.locator("#try-order").click()
     assert "Secret" not in page.url and "#" not in page.url
@@ -203,6 +234,67 @@ def desktop(page):
     assert page.url.endswith("#demo=hidden-orange")
 
 
+def row_exports(page):
+    # Duplicates, a gap, reordered axes and multiline source text including a literal % escape.
+    note = ' =试验,"甲"\r\n一组%22 '
+    value = '\t=1+2;"读数"\n备注, @A|%0A'
+    buf = io.StringIO(newline="")
+    csv.writer(buf).writerows([
+        [note, "Y", "Group", "X", "Extra"], [value, "2", "甲", "01", "private"],
+        [], ["NA", "bad", "", "", "private"], ["003", "2", "乙", "1.0", "private"],
+        ["003", "2", "乙", "1.0", "private"], ["-2", "3", "甲", "5", "private"],
+    ])
+    mapping(page, buf.getvalue(), "private.csv")
+    for key, col in [("x", "3"), ("y", "1"), ("group", "2")]:
+        page.locator("#col-" + key).select_option(col)
+    page.locator("#apply").click()
+    page.locator("#split").click()
+    page.locator("#repeated-csv").click()
+    assert page.locator("#csv-scope").input_value() == "repeated"
+    rows = download_rows(page, "repeated")
+    assert [r["row"] for r in rows] == ["1", "3", "4"]
+    assert all(r["view"] == "split" and r["file_top_row"] == "4" for r in rows)
+    assert "试验" not in str(rows) and "private" not in str(rows)
+    page.locator("#csv-fields input").last.check()
+    page.locator("#csv-scope").select_option("all")
+    assert page.locator("#csv-fields :checked").count() == 0
+    page.locator("#csv-fields input").first.check()
+    assert "excluded rows" in page.locator("#csv-privacy").inner_text()
+    rows = download_rows(page, "rows-with-source")
+    assert len(rows) == 5 and rows[1]["excluded_reason"] == "missing_x invalid_y missing_group"
+    column, = [c for c in rows[0] if c.startswith("source_")]
+    assert unquote(column.split(":", 1)[1]) == note
+    assert [unquote(r[column][5:]) for r in rows] == [value, "NA", "003", "003", "-2"]
+    assert all(r[column].startswith("text:") for r in rows)
+    assert "private" not in str(rows) and not ("#" in page.url or "?" in page.url)
+    page.locator("#csv-plotted").click()
+    assert page.locator("#csv-fields :checked").count() == 4
+    page.locator("#csv-clear").click()
+    assert page.locator("#csv-fields :checked").count() == 0
+    page.locator("#csv-fields input").last.check()
+    page.locator("#row-export").get_by_role("button", name="Cancel").click()
+    page.locator("#export").click()
+    page.locator("#csv-options").click()
+    assert page.locator("#csv-fields :checked").count() == 0
+    page.keyboard.press("Escape")
+    page.keyboard.press("Escape")
+
+    mapping(page, "X,Y,Group,Note\n1,2,A," + "%" * 12000)
+    page.locator("#apply").click()
+    page.locator("#export").click()
+    page.locator("#csv-options").click()
+    page.locator("#csv-fields input").last.check()
+    cell = download_rows(page, "rows-with-source")[0]["source_4:Note"]
+    assert unquote(cell[5:]) == "%" * 12000
+    assert "32,767" in page.locator("#csv-status").inner_text()
+
+    # The existing Plot example has its own row links and order switch.
+    page.goto((ROOT / "examples/observable-plot/index.html").as_uri() + "#row=11&order=file&lang=zh")
+    assert page.locator("#quantity").inner_text() == "4 条记录"
+    page.locator("#reverse").click()
+    assert "row=11&order=reverse&lang=zh" in page.locator("#new-tab").get_attribute("href")
+
+
 def mobile(page):
     page.locator("#guide").tap()
     page.locator("#start-orange").tap()
@@ -213,6 +305,9 @@ def mobile(page):
     page.locator("#source").select_option("1")
     page.locator(".plot").first.locator("circle").nth(1).tap()
     assert page.locator("#raw details").count() == 2
+    page.locator("#position-csv").tap()
+    assert len(download_rows(page, "position-1")) == 2
+    page.locator("#row-export .icon-btn").tap()
     page.locator("#forward").tap()
     assert page.locator("#raw details").count() == 1
     page.locator("#inspector [data-close]").tap()
@@ -233,13 +328,21 @@ def mobile(page):
         for width in (320, 390, 521, 625, 626, 760, 761, 880, 1024):
             page.set_viewport_size({"width": width, "height": 800})
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), (width,view)
+    page.set_viewport_size({"width": 320, "height": 640})
+    assert page.locator("#repeated-csv").is_hidden()
+    page.locator("#export").tap()
+    page.locator("#csv-options").tap()
+    page.locator("#csv-plotted").tap()
+    for selector in ("#row-export", "#csv-fields"):
+        assert page.locator(selector).evaluate("e => e.scrollWidth <= e.clientWidth")
+    assert len(download_rows(page, "rows-with-source")) == 8
 
 
 if __name__ == "__main__":
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch()
         problems = []
-        for check, width, touch in [(desktop, 1366, False), (mobile, 390, True)]:
+        for check, width, touch in [(desktop, 1366, False), (row_exports, 1280, False), (mobile, 390, True)]:
             tab = browser.new_page(viewport={"width": width, "height": 844},
                                    is_mobile=touch, has_touch=touch, offline=True)
             tab.set_default_timeout(6000)

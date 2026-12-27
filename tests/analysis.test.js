@@ -284,3 +284,78 @@ test("bundled CSV files match the three offline examples", () => {
     assert.deepEqual(v.parseCSV(csv),v.parseCSV(item.csv()));
   }
 });
+
+function readRows(csv) {
+  assert.ok(csv.startsWith("\ufeffrow,") && csv.endsWith("\r\n"));
+  const { headers, rows } = v.parseCSV(csv);
+  return rows.map(cells => Object.fromEntries(headers.map((name,i) => [name,cells[i]])));
+}
+
+test("row CSV preserves gaps, stack identity, draw ranks and reasons without source names or values", () => {
+  const table = v.parseCSV("Private,Team,X,Y\r\ns1,Red,1,2\r\n\r\ns2, ,bad,\r\ns3,Blue,5,9\r\n" +
+    "s4,Blue,+1e0,2.0\r\ns4,Blue,+1e0,2.0\r\ns6,Red,1,2\r\ns7,Red,,NaN");
+  const d = v.prepare(table,[2,3,1]), base = v.measure(d,7,8), view = v.measure(d,7,8,0);
+  const csv = v.rowCSV(d,base,view), all = readRows(csv);
+  assert.doesNotMatch(csv,/Private|Team|Red|Blue|bad|NaN|s[1-7]|source_/);
+  assert.deepEqual(all.map(r=>r.row), ["1","2","3","4","5","6","7"]);
+  assert.deepEqual(all.map(r=>r.position_id), ["1","","2","1","1","1",""]);
+  assert.deepEqual(all.map(r=>r.file_rank), ["1","","2","3","4","5",""]);
+  assert.equal(all[1].excluded_reason,"invalid_x missing_y missing_group");
+  assert.equal(all[6].excluded_reason,"missing_x invalid_y");
+  for (const name of ["file","reverse","first","last"]) {
+    assert.equal(all[1][name+"_status"],"excluded");
+    for (const key of ["_visible_samples","_top_row","_rank"]) assert.equal(all[1][name+key],"");
+  }
+  const x = all[4];
+  assert.deepEqual([x.same_xy_count,x.mixed_xy,x.group_id,x.target_group_id],["4","1","1","1"]);
+  assert.deepEqual([x.file_top_row,x.reverse_top_row,x.first_top_row,x.last_top_row], ["6","1","6","5"]);
+  assert.deepEqual([x.file_status,x.reverse_status,x.first_status,x.last_status],["hidden","hidden","hidden","clear"]);
+  assert.equal(x.last_visible_samples,x.footprint_samples);
+  assert.equal(x.first_visible_samples,"0");
+  assert.deepEqual([x.view,x.diameter_px,x.grid,x.x_column,x.y_column,x.group_column,x.input_rows],
+    ["endpoints","7","8","3","4","2","7"]);
+  for (const scope of ["position","repeated"]) {
+    const subset = readRows(v.rowCSV(d,base,view,{scope,position:0}));
+    assert.deepEqual(subset,[0,3,4,5].map(i=>({...all[i],scope})));
+  }
+  const split = readRows(v.rowCSV(d,base,base,{split:true}));
+  assert.equal(split[0].view,"split");
+  assert.equal(split[0].target_group_id,"");
+  assert.equal(split[0].first_status,undefined);
+  assert.deepEqual(split.map(x=>x.file_status),all.map(x=>x.file_status));
+  assert.throws(()=>v.rowCSV(d,base,view,{scope:"position",position:-1}),/position/);
+  assert.throws(()=>v.rowCSV(d,base,view,{columns:[1,1]}),/columns/);
+  assert.throws(()=>v.rowCSV(d,base,view,{columns:[4]}),/columns/);
+});
+
+test("opt-in source text round trips once, including formulas, delimiters, leading zeros and null-like strings", () => {
+  const quote = s => '"' + s.replaceAll('"','""') + '"';
+  const header = ' =名称,"中文"\r\n数据;|% ';
+  const values = ["", "001", "NA", "2025-06", "=1+2", " +2", "-3", "@A", "\t=3", "\r＋4",
+    "\n＝2", "－2", "＠example", 'x,=1;"a"\r\n中文\t@B|%2C%0D', " text:  ", "🟠\u2028end"];
+  const d = data(["X,Y,G,"+quote(header)+",unselected", ...values.map((s,i) =>
+    (i ? "1" : "") + ",2,A," + quote(s) + ",secret")].join("\r\n"));
+  const r = v.measure(d,12), csv = v.rowCSV(d,r,r,{columns:[3]});
+  assert.doesNotMatch(csv,/secret|unselected|[";\t|]/);
+  assert.equal(csv.split("\r\n").length,values.length+2);
+  const result = readRows(csv), key = Object.keys(result[0]).at(-1);
+  assert.match(key,/^source_4:/);
+  assert.equal(decodeURIComponent(key.slice("source_4:".length)),header);
+  assert.deepEqual(result.map(row => {
+    assert.match(row[key],/^text:/);
+    return decodeURIComponent(row[key].slice(5));
+  }),values);
+  assert.equal(result[0].file_status,"excluded");
+  assert.equal(result[1].mixed_xy,"0");
+  assert.equal(result[1].same_xy_count,String(values.length-1));
+});
+
+test("a top row can be fully covered by another center without being an exact match", () => {
+  const d = fromLines(["0,0,A","0.00001,0,B","100,0,A"]), r = v.measure(d,12);
+  const [a,b] = readRows(v.rowCSV(d,r));
+  assert.equal(a.file_status,"hidden");
+  assert.equal(a.file_top_row,a.row);
+  assert.equal(a.same_xy_count,"1");
+  assert.notEqual(a.position_id,b.position_id);
+  assert.throws(()=>v.rowCSV(d,r,r,{scope:"repeated"}),/No rows/);
+});
