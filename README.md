@@ -2,7 +2,7 @@
 
 **Same data, different picture.** Reverse a scatterplot’s drawing order and measure which groups disappear. Open your own CSV, inspect the records underneath a mark, and export the comparison or a figure with separate panels.
 
-[简体中文](#简体中文) · [Try the four-row CSV](examples/four-rows.csv) · [How it counts](#how-it-counts)
+**[Try the live demo](https://cysita.github.io/scatter-veil/)** · **[Download the offline ZIP](https://github.com/Cysita/scatter-veil/releases/download/v1.0.0/scatter-veil-v1.0.0-offline.zip)** · [Release notes](https://github.com/Cysita/scatter-veil/releases/tag/v1.0.0) · [简体中文](#简体中文) · [Four-row CSV](examples/four-rows.csv) · [How it counts](#how-it-counts)
 
 ![A real Scatter Veil session. Each team has 480 rows. North covers 16.2% of the marked surface in file order and 82.6% in reverse.](docs/compare.png)
 
@@ -10,7 +10,7 @@ Both teams supply **half the rows**. In this synthetic example, reversing only t
 
 ## Open it
 
-1. Download the repository as a ZIP, extract it, and double-click [index.html](index.html) in the extracted folder. Keep the neighboring files together. No install, build, account or server is needed.
+1. Open the [live demo](https://cysita.github.io/scatter-veil/) or extract the offline ZIP and double-click `index.html`. Keep the neighboring files together. The ZIP includes two sample CSVs in `examples/`. No install, build, account or server is needed.
 2. Choose **Open CSV** or drop a file. Select X, Y and group, check excluded rows, then choose **Draw charts**. The pencil opens the column picker again.
 3. Click a mark to inspect the nearest center. **Same position** lists exact matches. **Nearby** lists other centers whose disks intersect it. Expand a row for the original fields. With a chart focused, use the arrow keys and Enter.
 4. Try a smaller diameter for nearby points. **Split groups** removes cross-group coverage on the same axes. Within-group duplicates still need counts or another encoding.
@@ -53,7 +53,7 @@ This is a sensitivity check under a specified rendering model. Match your plotti
 - X and Y accept finite decimal or scientific notation. Blank or invalid coordinates and empty groups are excluded with a preview and listed in JSON. Group labels are trimmed, case-sensitive and sorted by JavaScript string order for consistent colors.
 - Coordinates use double precision. Magnitudes above 9,007,199,254,740,991, distinct decimals that round to the same number on an axis, and ranges too narrow for the tick labels are blocked. For nanosecond timestamps, subtract an origin **before** converting to floating point. The app cannot recover digits already lost upstream.
 - Limits are 5 MiB, 12,000 records, 80 columns, 400,000 data cells and 8 groups. Headers and group names allow 250 characters, fields 32,768 UTF-16 code units. Long labels may be abbreviated in figures. Long group abbreviations include an index and suffix. Full labels remain in the breakdown and JSON.
-- The app runs locally with no network calls, analytics or browser storage. A loaded file stays available when you switch to a demo. Reload or close the tab to clear the session. Exports can reveal sensitive observations, including obscured rows in vector figures. Check files before sharing.
+- The live demo loads its files from GitHub Pages. The offline ZIP works without a network connection. The app processes your CSV in the browser and uses no analytics or persistent storage. A loaded file stays available when you switch to a demo. Reload or close the tab to clear the session. Exports can reveal sensitive observations, including obscured rows in vector figures. Check files before sharing.
 
 ## Reproduce and test
 
@@ -79,7 +79,7 @@ The [Cross Validated question about z-order bias](https://stats.stackexchange.co
 
 ## 简体中文
 
-解压整个项目，双击 `index.html`，无需安装。点 **Open CSV** 选择本地文件，指定 X、Y 和类别列，核对排除行后绘图。两张图只改变绘制顺序。点选散点可查看同坐标原始记录和相交的邻近记录。
+直接[在线试用](https://cysita.github.io/scatter-veil/)，或[下载离线包](https://github.com/Cysita/scatter-veil/releases/download/v1.0.0/scatter-veil-v1.0.0-offline.zip)，完整解压后双击 `index.html`，无需安装。点 **Open CSV** 选择本地文件，指定 X、Y 和类别列，核对排除行后绘图。两张图只改变绘制顺序。点选散点可查看同坐标原始记录和相交的邻近记录。
 
 **样本占比、同坐标重复和可见面积是三个不同的量。** 两图看起来相同也可能有整组被盖住。试试 *Hidden middle*，再打开 **Overlap map** 或 **Split groups**。面积以固定绘图区内的等大实心圆估算，可用 8 × 8 网格复核。对纳秒时间戳请先用整数减去起点，再导入。文件仅在本地处理，分享 SVG 或 JSON 前请检查其中的观测值。
 
