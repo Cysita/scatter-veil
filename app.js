@@ -252,6 +252,7 @@
       return a !== b;
     }).length;
     $("exact-heading").textContent = split ? "At identical coordinates · original orders" : "At identical coordinates";
+    $("repeated-csv").hidden = !c.repeated;
     $("positions").innerHTML = [["positions","Distinct positions"],["repeated","With multiple rows"],
       ["mixed","With multiple groups"],["flips","Top group changes"]].map(([key,label]) =>
       '<div><b>' + integer(c[key]) + '</b>' + label + '</div>').join("");
@@ -299,7 +300,7 @@
       const omitted = skipped.length ? '<p class="warn">' + integer(skipped.length) +
         ' excluded. Check missing or invalid fields on ' +
         skipped.slice(0,5).map(x => "row " + x.row + " (" + x.fields.join(", ") + ")").join(", ") +
-        (skipped.length > 5 ? " and more. See JSON for all exclusions." : ".") + '</p>' : "";
+        (skipped.length > 5 ? " and more. See CSV or JSON for all exclusions." : ".") + '</p>' : "";
       $("preview").innerHTML = '<strong>' + integer(counts.rows) + ' usable rows · ' + integer(counts.positions) +
         ' positions</strong><p>' + labels.map((s,i) => dot(i) + esc(groupName(s,i))).join(" &nbsp; ") + '</p>' + omitted;
       $("apply").disabled = false;
@@ -514,6 +515,7 @@
   }
   function showRows(page) {
     paging = page;
+    $("position-csv").hidden = showNearby;
     $("stack").setAttribute("aria-pressed", String(!showNearby));
     $("neighbors").setAttribute("aria-pressed", String(showNearby));
     $("row-note").textContent = (showNearby ? "Other positions with intersecting circles." : "Rows with exactly these parsed coordinates.") +
@@ -630,7 +632,7 @@
       " figure, or download the full order analysis.";
     $("download").showModal();
   };
-  document.querySelectorAll(".format").forEach(button => {
+  document.querySelectorAll(".format[data-format]").forEach(button => {
     button.onclick = async () => {
       const format = button.dataset.format;
       $("save-status").textContent = "Preparing " + format.toUpperCase() + "…";
@@ -652,6 +654,106 @@
       } finally { button.disabled = false; }
     };
   });
+
+  // Each visit starts without source values, including after a cancelled export.
+  function openCSV(scope) {
+    const repeated = d.records.length - (d.counts.positions - d.counts.repeated);
+    const choices = [option("all", "All records · " + integer(d.table.rows.length) +
+      (d.skipped.length ? " (" + integer(d.skipped.length) + " excluded)" : ""))];
+    if (repeated) choices.push(option("repeated", "Repeated positions · " + integer(repeated) + " rows"));
+    if (scope === "position") choices.unshift(option("position", "Position " + integer(focusSite+1) + " only"));
+    $("csv-scope").replaceChildren(...choices);
+    $("csv-scope").value = scope;
+    $("csv-fields").replaceChildren(...d.table.headers.map((name,i) => {
+      const label = document.createElement("label"), input = document.createElement("input");
+      input.type = "checkbox";
+      input.autocomplete = "off";
+      input.value = i;
+      const role = ["X", "Y", "Group"][d.columns.indexOf(i)];
+      const text = document.createElement("bdi");
+      text.textContent = (i+1) + " · " + name + (role ? " (" + role + ")" : "");
+      label.append(input,text);
+      return label;
+    }));
+    csvPreview();
+    csvPrivacy();
+    $("row-export").showModal();
+    $("row-export").scrollTop = 0;
+  }
+  function csvPreview() {
+    const rows = Veil.selectRows(d, $("csv-scope").value, focusSite);
+    const sample = rows.slice(0,5);
+    $("csv-summary").textContent = (rows.length > sample.length ? "First 5 of " : "") +
+      integer(rows.length) + (rows.length === 1 ? " record" : " records") +
+      " · " + r.diameter + " px · " + r.scale + " × " + r.scale + " grid";
+    $("csv-preview").innerHTML = "<thead><tr><th>Row</th><th>Group</th><th>Position</th><th>" +
+      orderLabel("file") + "</th><th>" + orderLabel("reverse") + "</th></tr></thead><tbody>" +
+      sample.map(({row,id}) => {
+        const record = d.records[id];
+        const cells = record ? '<td title="' + esc(record.group) + '">' + dot(record.g) + (record.g+1) +
+          "</td><td>" + (record.site+1) +
+          "</td>" + ["file","reverse"].map(mode => {
+            const state = Veil.status(r[mode][id],r.footprints[id]);
+            return '<td class="' + state + '">' + state + "</td>";
+          }).join("") : '<td colspan="4" class="warn">Excluded · see excluded_reason</td>';
+        return "<tr><td>" + row + "</td>" + cells + "</tr>";
+      }).join("") + "</tbody>";
+    $("csv-note").textContent = (previewing ? "Preview moves " + groupName(d.labels[r.target],r.target) +
+      " first and last. CSV also includes file and reversed orders." : split ?
+      "File and reversed orders use the original overlaid plots." :
+      "Equal position IDs link records at the same X and Y.") + " Top rows and draw ranks refer to the full plot.";
+    $("csv-status").textContent = "";
+  }
+  const csvColumns = () => Array.from($("csv-fields").querySelectorAll(":checked"), el => +el.value);
+  function csvPrivacy() {
+    const cols = csvColumns();
+    $("csv-clear").disabled = !cols.length;
+    $("csv-plotted").disabled = d.columns.every(i => cols.includes(i));
+    const includesSkipped = $("csv-scope").value === "all" && d.skipped.length;
+    $("csv-privacy").textContent = cols.length ? "Includes " + cols.length +
+      (cols.length === 1 ? " column name and its values" : " column names and values") +
+      (includesSkipped ? ", even for excluded rows." : ".") +
+      " Values use text: and % escapes. Review before sharing." :
+      "No source names or values selected. Row, position and group IDs can still reveal patterns.";
+    $("csv-status").textContent = "";
+  }
+  $("csv-options").onclick = () => openCSV("all");
+  $("repeated-csv").onclick = () => openCSV("repeated");
+  $("position-csv").onclick = () => openCSV("position");
+  // Changing scope can expose many more records, including excluded ones.
+  $("csv-scope").onchange = () => { csvPreview(); clearCSVColumns(); };
+  $("csv-fields").onchange = csvPrivacy;
+  $("csv-plotted").onclick = () => {
+    for (const i of d.columns) $("csv-fields").children[i].querySelector("input").checked = true;
+    csvPrivacy();
+  };
+  function clearCSVColumns() {
+    for (const input of $("csv-fields").querySelectorAll(":checked")) input.checked = false;
+    csvPrivacy();
+  }
+  $("csv-clear").onclick = clearCSVColumns;
+  $("row-export").onclose = () => {
+    if ($("row-export").open) return;
+    $("csv-fields").replaceChildren();
+    $("csv-preview").replaceChildren();
+    $("csv-note").textContent = "";
+  };
+  $("save-csv").onclick = () => {
+    const scope = $("csv-scope").value, columns = csvColumns();
+    const name = "scatter-veil-" + (scope === "all" ? "rows" : scope === "position" ?
+      "position-" + (focusSite+1) : "repeated") + (columns.length ? "-with-source" : "") + ".csv";
+    try {
+      const csv = Veil.rowCSV(d,base,r,{scope,position:focusSite,columns,split});
+      save(new Blob([csv], {type:"text/csv;charset=utf-8"}),name);
+      const longCell = columns.length && csv.split("\r\n").some(line =>
+        line.length > 32767 && line.split(",").some(field => field.length > 32767));
+      $("csv-status").textContent = "Download requested · " + name + (longCell ?
+        ". A cell exceeds Excel’s 32,767-character limit. Use a CSV reader to keep the full text." : "");
+    } catch {
+      $("csv-status").textContent = "Could not prepare the CSV. Check the selected columns and try again.";
+    }
+    $("csv-status").scrollIntoView({block:"nearest"});
+  };
 
   window.addEventListener("hashchange",followLink);
   followLink();

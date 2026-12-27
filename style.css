@@ -198,7 +198,27 @@ dialog p { margin-bottom: 10px; }
 .actions { margin-top: 24px; justify-content: end; }
 .format { align-items: center; width: 100%; gap: 14px; text-align: left; justify-content: start; min-height: 62px; font-weight: 400; margin-bottom: 12px; }
 .format strong { color: var(--blue); width: 45px; flex-shrink: 0; }
-#save-status { color: var(--blue); font-size: 14px; }
+#save-status, #csv-status { color: var(--blue); font-size: 14px; }
+#csv-options .icon, #position-csv { margin-left: auto; }
+.csv-heading, .csv-tools { display: flex; align-items: center; gap: 2px 14px; flex-wrap: wrap; justify-content: space-between; }
+#csv-scope { width: 100%; }
+#csv-summary { margin: 14px 0 6px; font-size: 13px; }
+#csv-preview { border-spacing: 0; width: 100%; text-align: left; font-size: 14px; }
+#csv-preview th, #csv-preview td { padding: 5px 10px; border-bottom: 1px solid var(--line); }
+#csv-preview th { background: var(--paper); font-size: 13px; color: var(--muted); }
+#csv-preview .hidden { color: #99420b; }
+#csv-preview .partial { color: var(--blue); }
+#csv-preview .clear { color: #06705e; }
+#csv-note { margin: 8px 0 14px; }
+#fields-heading { margin: 0; }
+#csv-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 195px), 1fr));
+  max-height: 19dvh; overflow: auto; padding: 6px 10px; margin: 4px 0 8px; border-radius: 9px; background: var(--paper); }
+#csv-fields label { display: flex; align-items: center; min-height: 34px; padding: 3px; gap: 9px; cursor: pointer; font-size: 14px; }
+#csv-fields input { flex-shrink: 0; width: 16px; height: 16px; margin: 0; cursor: pointer; }
+#row-export .explain { font-size: 13px; line-height: 1.45; }
+#row-export .actions { margin-top: 16px; }
+#csv-status:not(:empty) { margin: 10px 0 0; }
+#csv-status:empty { display: none; }
 #inspector { width: min(690px, 95vw); }
 .navigate .icon-btn { border-color: #d4dae5; min-height: 40px; width: 40px; }
 #location-note { min-height: 2em; }
@@ -350,6 +370,13 @@ dt { font-weight: 600; }
   .explain, #positions { font-size: 13px; }
   .dialog-inner { padding: 16px; }
   .dialog-head { margin-bottom: 14px; }
+  #row-export .dialog-head, #inspector .dialog-head { gap: 6px; }
+  #row-export h2, #inspector h2 { font-size: 19px; }
+  #position-csv { font-size: 13px; gap: 4px; }
+  #csv-preview th, #csv-preview td { padding: 5px 3px; font-size: 12px; }
+  #csv-preview .dot { width: 8px; height: 8px; }
+  #csv-scope { padding-inline: 6px; font-size: 13px; }
+  #row-export .actions button { padding-inline: 12px; }
   .raw-head, summary { padding: 8px 3px; gap: 5px; grid-template-columns: 1fr 1.5fr 1fr 1.1fr; font-size: 13px; }
   #inspector .modes button { padding-inline: 7px; font-size: 12px; white-space: normal; }
   #match-label { width: 100%; }
